@@ -187,9 +187,6 @@ api.interceptors.response.use(
   }
 );
 
-// --- Health Check ---
-export const checkHealth = () => api.get('/health');
-
 // --- AI Chatbot (RAG + All Modules) ---
 export const sendChatMessage = (message, contextData = {}) =>
   api.post('/api/chatbot/send', { message, context_data: contextData });
@@ -225,46 +222,6 @@ export const checkPackaging = (data) =>
 // --- HS Code Optimizer ---
 export const classifyHSCode = (data) =>
   api.post('/api/compliance/hs-code', data);
-
-// --- RAG Query ---
-export const queryRAG = (query) =>
-  api.post('/api/rag/query', { query, user_id: 'demo_user' });
-
-// --- ASR (Voice → Text) ---
-export const transcribeAudio = (audioBlob) => {
-  const formData = new FormData();
-  formData.append('audio', audioBlob, 'recording.wav');
-  return api.post('/asr/transcribe', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-};
-
-// --- TTS (Text → Voice) ---
-export const synthesizeSpeech = (text) =>
-  api.post('/tts/synthesize', { text }, { responseType: 'blob' });
-
-// --- Marketplace Products ---
-export const getMarketplaceProducts = (params = {}) =>
-  api.get('/api/marketplace/products', { params });
-
-export const createMarketplaceProduct = (data) =>
-  api.post('/api/marketplace/products', data);
-
-export const getMarketplaceProductDetail = (id) =>
-  api.get(`/api/marketplace/products/${id}`);
-
-export const getMarketplaceBuyers = (params = {}) =>
-  api.get('/api/marketplace/buyers', { params });
-
-export const cooperativeMatch = (data) =>
-  api.post('/api/marketplace/cooperative-match', data);
-
-// --- User Profile ---
-export const getMyProfile = () =>
-  api.get('/api/auth/me');
-
-export const updateMyProfile = (data) =>
-  api.put('/api/auth/profile', data);
 
 // --- Document Generator (Draft + PDF) ---
 export const saveDocDraft = (body, docId = null) => {

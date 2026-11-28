@@ -491,7 +491,3 @@ class CendolNLPService:
                 "model_used": "rule-based-engine", "confidence": 0.30,
                 "thinking_steps": [], "data_sources": ["Rule-based Template"],
                 "response_time_ms": 0}
-
-
-# Singleton instance
-cendol_manager = CendolNLPService()

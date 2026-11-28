@@ -38,10 +38,8 @@ EXPORT_DIR = _get_export_dir()
 # ─────────────────────────────────────────────────────────────────
 ACCENT = colors.HexColor("#1A3C5E")       # dark navy
 ACCENT_LIGHT = colors.HexColor("#EBF1F8")
-GOLD = colors.HexColor("#C9A84C")
 WHITE = colors.white
 GREY = colors.HexColor("#6B7280")
-LIGHT_GREY = colors.HexColor("#F3F4F6")
 
 def _styles():
     s = getSampleStyleSheet()
