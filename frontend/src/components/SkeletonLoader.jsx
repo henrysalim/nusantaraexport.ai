@@ -3,11 +3,6 @@
  * Gunakan variant yang sesuai per fitur.
  *
  * Exports:
- *   SkeletonBlock       — satu blok rectangle
- *   SkeletonText        — baris teks (lebar variatif)
- *   SkeletonBadge       — pill/badge kecil
- *   SkeletonCard        — card dengan header + beberapa baris teks
- *   SkeletonResultPanel — panel hasil AI (cocok untuk semua fitur)
  *   SkeletonMarket      — spesifik untuk MarketAnalysisCard
  *   SkeletonHSCode      — spesifik untuk HSCodeOptimizer
  *   SkeletonChat        — spesifik untuk VoiceDemoSection
@@ -27,79 +22,7 @@ const KEYFRAMES = `
   }
 `
 
-function SkeletonBlock({ width = '100%', height = 16, radius = 8, style = {} }) {
-  return (
-    <>
-      <style>{KEYFRAMES}</style>
-      <div style={{ ...pulse, width, height, borderRadius: radius, ...style }} />
-    </>
-  )
-}
-
-function SkeletonText({ lines = 3, lastLineWidth = '60%' }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <style>{KEYFRAMES}</style>
-      {Array.from({ length: lines }).map((_, i) => (
-        <div
-          key={i}
-          style={{
-            ...pulse,
-            height: 13,
-            borderRadius: 6,
-            width: i === lines - 1 ? lastLineWidth : '100%',
-          }}
-        />
-      ))}
-    </div>
-  )
-}
-
-function SkeletonBadge({ width = 80 }) {
-  return <div style={{ ...pulse, width, height: 22, borderRadius: 999 }} />
-}
-
 /** Panel hasil AI generik — header icon + label + 3 baris teks + confidence bar */
-function SkeletonResultPanel() {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <style>{KEYFRAMES}</style>
-
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ ...pulse, width: 36, height: 36, borderRadius: 10 }} />
-        <div style={{ flex: 1 }}>
-          <div style={{ ...pulse, height: 14, borderRadius: 6, width: '45%', marginBottom: 6 }} />
-          <div style={{ ...pulse, height: 10, borderRadius: 6, width: '30%' }} />
-        </div>
-        <div style={{ ...pulse, width: 60, height: 28, borderRadius: 8 }} />
-      </div>
-
-      {/* Body lines */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {[100, 85, 92, 70].map((w, i) => (
-          <div key={i} style={{ ...pulse, height: 13, borderRadius: 6, width: `${w}%` }} />
-        ))}
-      </div>
-
-      {/* Confidence bar area */}
-      <div style={{
-        border: '1px solid #e2e8f0',
-        borderRadius: 12,
-        padding: '10px 14px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ ...pulse, height: 12, borderRadius: 6, width: '40%' }} />
-          <div style={{ ...pulse, height: 22, borderRadius: 6, width: 48 }} />
-        </div>
-        <div style={{ ...pulse, height: 6, borderRadius: 999 }} />
-      </div>
-    </div>
-  )
-}
 
 /** Skeleton spesifik MarketAnalysisCard */
 function SkeletonMarket() {
@@ -223,10 +146,6 @@ function SkeletonChat() {
 }
 
 export {
-  SkeletonBlock,
-  SkeletonText,
-  SkeletonBadge,
-  SkeletonResultPanel,
   SkeletonMarket,
   SkeletonHSCode,
   SkeletonChat,
