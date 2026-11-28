@@ -27,19 +27,3 @@ def generate_rag_response(query: str) -> dict:
         "context_used": [context] if context else [],
         "source": "rag_pipeline"
     }
-
-
-def format_rag_prompt(query: str, context: str) -> str:
-    """Format a RAG prompt for the LLM."""
-    return f"""Anda adalah asisten ahli ekspor NusantaraExport.AI. 
-Gunakan konteks regulasi berikut untuk menjawab pertanyaan pengguna dengan akurat (tidak menebak).
-Jika jawaban tidak ada di konteks, katakan bahwa Anda tidak tahu.
-
-KONTEKS REGULASI:
-{context}
-
-PERTANYAAN:
-{query}
-
-JAWABAN:
-"""

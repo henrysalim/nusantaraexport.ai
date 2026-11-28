@@ -66,38 +66,3 @@ async def send_whatsapp_message(target: str, message: str) -> dict:
     except httpx.RequestError as exc:
         logger.error(f"Fonnte network error: {exc}")
         raise RuntimeError(f"Koneksi ke Fonnte gagal: {exc}")
-
-
-def send_whatsapp_message_sync(target: str, message: str) -> dict:
-    """
-    Sinkron wrapper untuk send_whatsapp_message (gunakan di non-async context).
-    """
-    import asyncio
-    try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            # Jika sudah dalam event loop (FastAPI), gunakan httpx sync
-            return _send_sync(target, message)
-        return loop.run_until_complete(send_whatsapp_message(target, message))
-    except RuntimeError:
-        return _send_sync(target, message)
-
-
-def _send_sync(target: str, message: str) -> dict:
-    """httpx sinkron fallback."""
-    if not FONNTE_TOKEN:
-        raise RuntimeError("FONNTE_TOKEN belum dikonfigurasi.")
-
-    clean_target = "".join(filter(str.isdigit, target))
-    payload = {"target": clean_target, "message": message, "countryCode": "62"}
-    headers = {"Authorization": FONNTE_TOKEN}
-
-    with httpx.Client(timeout=15.0) as client:
-        resp = client.post(FONNTE_API_URL, data=payload, headers=headers)
-
-    resp_data = resp.json()
-    if resp.status_code != 200 or not resp_data.get("status"):
-        reason = resp_data.get("reason", resp.text)
-        raise RuntimeError(f"Fonnte API gagal: {reason}")
-
-    return resp_data

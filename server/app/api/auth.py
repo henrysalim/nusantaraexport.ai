@@ -39,13 +39,6 @@ class LoginRequest(BaseModel):
     password: str
 
 
-class AuthResponse(BaseModel):
-    message: str
-    user: dict
-    access_token: str
-    refresh_token: str
-
-
 class RefreshRequest(BaseModel):
     refresh_token: str
 
@@ -446,4 +439,3 @@ async def update_profile(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Gagal memperbarui profil: {str(e)}"
         )
-

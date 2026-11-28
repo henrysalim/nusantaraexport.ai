@@ -440,18 +440,6 @@ VALID_DOC_TYPES = [
     "surat-jalan", "perhitungan-biaya"
 ]
 
-DOC_LABELS = {
-    "invoice": "Commercial Invoice",
-    "proforma-invoice": "Proforma Invoice",
-    "packing-list": "Packing List",
-    "shipping-instruction": "Shipping Instruction",
-    "surat-penawaran": "Surat Penawaran",
-    "sales-contract-buyer": "Sales Contract",
-    "kontrak-supplier": "Kontrak Supplier",
-    "surat-jalan": "Surat Jalan",
-    "perhitungan-biaya": "Perhitungan Biaya Ekspor",
-}
-
 
 @router.post("/generate/{doc_type}")
 def generate_document(

@@ -29,12 +29,6 @@ except Exception as e:
     redis_client = None
 
 
-def get_redis():
-    if _use_redis and redis_client:
-        return redis_client
-    return None
-
-
 def set_cache(key: str, value: str, expire: int = 3600):
     """Set cache with 1 hour default expiration"""
     if _use_redis and redis_client:

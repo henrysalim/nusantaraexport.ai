@@ -237,15 +237,6 @@ class DryRunRequest(BaseModel):
     documents: List[str] = []
 
 
-class DryRunCheckpoint(BaseModel):
-    checkpoint: str
-    description: str
-    documents: List[str]
-    risk_level: str
-    risk_detail: str
-    doc_status: str  # "complete", "partial", "missing"
-
-
 class DryRunResponse(BaseModel):
     product: str
     destination: str
@@ -441,4 +432,3 @@ def get_smart_calendar(req: CalendarRequest, current_user: dict = Depends(get_cu
         key_deadlines=calendar_data["key_deadlines"],
         best_shipping_window=calendar_data["best_shipping_window"]
     )
-
