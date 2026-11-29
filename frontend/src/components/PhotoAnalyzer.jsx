@@ -31,6 +31,7 @@ export default function PhotoAnalyzer() {
   const [brand, setBrand] = useState('')
   const [loading, setLoading] = useState(false)
   const [conceptLoading, setConceptLoading] = useState(false)
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
   const [analysis, setAnalysis] = useState(null)
   const [concept, setConcept] = useState(null)
   const [error, setError] = useState('')
@@ -80,6 +81,8 @@ export default function PhotoAnalyzer() {
   }
 
   const downloadPdf = async () => {
+    if (downloadingPdf) return
+    setDownloadingPdf(true)
     try {
       const res = await downloadPackagingConceptPDF(concept.concept_id)
       const url = URL.createObjectURL(res.data)
@@ -87,6 +90,7 @@ export default function PhotoAnalyzer() {
       a.href = url; a.download = `konsep_kemasan_${concept.product}.pdf`; a.click()
       URL.revokeObjectURL(url)
     } catch { setError('Gagal mengunduh PDF.') }
+    finally { setDownloadingPdf(false) }
   }
 
   const hs = analysis?.hs
@@ -238,8 +242,8 @@ export default function PhotoAnalyzer() {
           <p className="text-xs text-secondary/60">
             {concept.spec.packaging_type} · {concept.spec.material} · Bahasa label: {concept.spec.label_language} · Kuota hari ini {concept.quota.used}/{concept.quota.limit}
           </p>
-          <button type="button" onClick={downloadPdf} className="px-5 py-3 rounded-xl border border-slate-200 font-bold text-secondary flex items-center gap-2">
-            <Download size={16} /> Unduh PDF spesifikasi
+          <button type="button" onClick={downloadPdf} disabled={downloadingPdf} className="px-5 py-3 rounded-xl border border-slate-200 font-bold text-secondary flex items-center gap-2 disabled:opacity-60">
+            {downloadingPdf ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {downloadingPdf ? 'Mengunduh...' : 'Unduh PDF spesifikasi'}
           </button>
         </section>
       )}

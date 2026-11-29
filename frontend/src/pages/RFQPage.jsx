@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Inbox, Sparkles, Send, ShieldCheck, Users, Package } from 'lucide-react'
+import { Inbox, Loader2, Sparkles, Send, ShieldCheck, Users, Package } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import NextStepBanner from '../components/NextStepBanner'
 import PageLoader from '../components/PageLoader'
@@ -29,14 +29,19 @@ function Conversation({ rfqId, isSeller, onChanged }) {
   const [text, setText] = useState('')
   const [drafts, setDrafts] = useState([])
   const [busy, setBusy] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [sendingDraft, setSendingDraft] = useState(null)
   const [error, setError] = useState('')
 
   const load = useCallback(() => { getRFQ(rfqId).then((r) => setRfq(r.data)).catch(() => setError('Gagal memuat RFQ.')) }, [rfqId])
   useEffect(() => { load(); setDrafts([]) }, [load])
 
   const send = async () => {
-    if (!text.trim()) return
-    await postRFQMessage(rfqId, text.trim()); setText(''); load(); onChanged?.()
+    if (!text.trim() || sending) return
+    setSending(true); setError('')
+    try { await postRFQMessage(rfqId, text.trim()); setText(''); load(); onChanged?.() }
+    catch (e) { setError(e?.response?.data?.detail || 'Gagal mengirim pesan.') }
+    finally { setSending(false) }
   }
   const makeDraft = async () => {
     setBusy(true); setError('')
@@ -45,7 +50,11 @@ function Conversation({ rfqId, isSeller, onChanged }) {
     finally { setBusy(false) }
   }
   const sendDraft = async (d) => {
-    await sendRFQDraft(rfqId, d.message_id, d.edited); setDrafts([]); load(); onChanged?.()
+    if (sendingDraft) return
+    setSendingDraft(d.message_id); setError('')
+    try { await sendRFQDraft(rfqId, d.message_id, d.edited); setDrafts([]); load(); onChanged?.() }
+    catch (e) { setError(e?.response?.data?.detail || 'Gagal mengirim draf.') }
+    finally { setSendingDraft(null) }
   }
 
   if (!rfq) return <PageLoader fullPage={false} className="py-10" />
@@ -68,7 +77,7 @@ function Conversation({ rfqId, isSeller, onChanged }) {
 
       {isSeller && (
         <div className="mb-3">
-          <button type="button" onClick={makeDraft} disabled={busy} className="btn-primary px-4 py-2 text-sm flex items-center gap-2 disabled:opacity-50">
+          <button type="button" onClick={makeDraft} disabled={busy} className="btn-primary px-4 py-2 text-sm flex items-center gap-2">
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Draf balasan AI
           </button>
           {drafts.length > 0 && (
@@ -81,8 +90,9 @@ function Conversation({ rfqId, isSeller, onChanged }) {
                   <textarea id={`draft-${i}`} rows={8} value={d.edited}
                     onChange={(e) => setDrafts((all) => all.map((x, j) => (j === i ? { ...x, edited: e.target.value } : x)))}
                     className="w-full text-xs p-2 border border-slate-200 rounded-lg" />
-                  <button type="button" onClick={() => sendDraft(d)} className="mt-2 w-full text-xs font-black py-2 rounded-lg bg-secondary text-white flex items-center justify-center gap-1">
-                    <Send size={12} /> Setujui & kirim
+                  <button type="button" onClick={() => sendDraft(d)} disabled={!!sendingDraft}
+                    className="mt-2 w-full text-xs font-black py-2 rounded-lg bg-secondary text-white flex items-center justify-center gap-1 disabled:opacity-60">
+                    {sendingDraft === d.message_id ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Setujui & kirim
                   </button>
                 </div>
               ))}
@@ -95,7 +105,9 @@ function Conversation({ rfqId, isSeller, onChanged }) {
       <div className="flex gap-2">
         <label htmlFor="rfq-msg" className="sr-only">Tulis pesan</label>
         <input id="rfq-msg" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tulis pesan..." className="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-sm" />
-        <button type="button" onClick={send} className="px-4 py-2 rounded-xl bg-accent text-white text-sm font-bold">Kirim</button>
+        <button type="button" onClick={send} disabled={sending || !text.trim()} className="px-4 py-2 rounded-xl bg-accent text-white text-sm font-bold flex items-center gap-2 disabled:opacity-60">
+          {sending && <Loader2 size={14} className="animate-spin" />} Kirim
+        </button>
       </div>
     </div>
   )
@@ -117,6 +129,7 @@ function SellerTools() {
   }, [selected])
 
   const issue = async () => {
+    if (busy || !selected) return
     setBusy(true)
     const owned = JSON.parse(localStorage.getItem('ne_docs_ready') || '[]')
     try { const r = await issueBadge({ product_id: selected, destination: 'de', owned_documents: ['NIB', ...owned] }); setBadge(r.data) }
@@ -133,7 +146,7 @@ function SellerTools() {
         </select>
       </label>
       <div>
-        <button type="button" onClick={issue} disabled={busy} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-bold flex items-center gap-2">
+        <button type="button" onClick={issue} disabled={busy || !selected} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-bold flex items-center gap-2 disabled:opacity-60">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />} Terbitkan Badge Terverifikasi
         </button>
         {badge?.issued && <p className="text-xs font-bold text-green-700 mt-2">Badge terbit. <Link className="underline" to={`/verifikasi/${badge.badge_id}`}>Lihat & QR</Link></p>}

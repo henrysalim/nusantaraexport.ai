@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Package, Ship, DollarSign, Download,
   ChevronRight, ChevronLeft, Save, CheckCircle2, Plus,
-  FolderOpen, Trash2, Clock, AlertCircle, User, ExternalLink
+  FolderOpen, Trash2, Clock, AlertCircle, User, ExternalLink, Loader
 } from 'lucide-react'
 import StepProdukBuyer from './docs/StepProdukBuyer'
 import StepPengiriman from './docs/StepPengiriman'
@@ -94,6 +94,8 @@ export default function DocumentGenerator() {
   const [saveMsg, setSaveMsg] = useState(null)
   const [saveError, setSaveError] = useState(null)
   const [downloading, setDownloading] = useState({})
+  const [openingId, setOpeningId] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
   const [downloaded, setDownloaded] = useState({})
 
   // ── On mount: load user profile & guard business_name
@@ -191,6 +193,8 @@ export default function DocumentGenerator() {
 
   // ── Open existing draft
   async function handleOpenDraft(id) {
+    if (openingId || deletingId) return
+    setOpeningId(id)
     try {
       const res = await getDocDraft(id)
       const data = res.data
@@ -202,6 +206,8 @@ export default function DocumentGenerator() {
       setView('wizard')
     } catch {
       alert('Gagal memuat draft.')
+    } finally {
+      setOpeningId(null)
     }
   }
 
@@ -220,12 +226,16 @@ export default function DocumentGenerator() {
   // ── Delete draft
   async function handleDeleteDraft(id, e) {
     e.stopPropagation()
+    if (deletingId || openingId) return
     if (!confirm('Hapus draft ini?')) return
+    setDeletingId(id)
     try {
       await deleteDocDraft(id)
       setDrafts(d => d.filter(dr => dr.id !== id))
     } catch {
       alert('Gagal menghapus draft.')
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -358,7 +368,8 @@ export default function DocumentGenerator() {
               <button
                 key={draft.id}
                 onClick={() => handleOpenDraft(draft.id)}
-                className="w-full text-left bg-white border border-slate-200 rounded-2xl p-4
+                disabled={!!openingId || !!deletingId}
+                className="w-full text-left disabled:opacity-60 bg-white border border-slate-200 rounded-2xl p-4
                   hover:border-accent/30 hover:shadow-sm transition-all group flex items-center gap-4"
               >
                 <div className="w-10 h-10 bg-accent-light rounded-xl flex items-center justify-center flex-shrink-0">
@@ -397,10 +408,11 @@ export default function DocumentGenerator() {
                   </span>
                   <button
                     onClick={(e) => handleDeleteDraft(draft.id, e)}
-                    className="p-1.5 text-slate-300 hover:text-red-400 hover:bg-red-50 rounded-lg transition-all"
+                    disabled={!!deletingId || !!openingId}
+                    className="p-1.5 text-slate-300 hover:text-red-400 hover:bg-red-50 rounded-lg transition-all disabled:opacity-60"
                     aria-label="Hapus draft"
                   >
-                    <Trash2 size={13} />
+                    {deletingId === draft.id ? <Loader size={13} className="animate-spin" /> : <Trash2 size={13} />}
                   </button>
                   <ChevronRight size={16} className="text-secondary/20 group-hover:text-accent transition-colors" />
                 </div>
@@ -449,6 +461,7 @@ export default function DocumentGenerator() {
               key={step.key}
               role="tab"
               aria-selected={isActive}
+              disabled={saving}
               onClick={async () => {
                 // auto-save before jumping
                 if (idx > currentStep) {
@@ -547,10 +560,10 @@ export default function DocumentGenerator() {
               onClick={() => handleSave(false)}
               disabled={saving}
               className="flex items-center gap-2 px-4 py-2.5 text-xs font-black text-accent
-                bg-accent-light rounded-xl hover:bg-accent/15 transition-all"
+                bg-accent-light rounded-xl hover:bg-accent/15 transition-all disabled:opacity-60"
               id="btn-save-draft"
             >
-              <Save size={13} />
+              {saving ? <Loader size={13} className="animate-spin" /> : <Save size={13} />}
               {saving ? 'Menyimpan...' : 'Simpan Draft'}
             </button>
           )}

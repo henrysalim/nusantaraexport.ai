@@ -11,8 +11,10 @@ import { getNextAction } from '../services/api'
  *   action     : object | undefined — next_best_action yang sudah ada (mis. dari respons agen); bila kosong, diambil dari API
  *   refreshKey : any — ubah nilainya untuk memuat ulang (mis. tab aktif / hasil baru)
  *   productName: string | undefined — untuk memilih perjalanan produk yang tepat
+ *   disabled   : boolean — true: tombol tidak bisa diklik (mis. langkah saat ini belum selesai)
+ *   disabledReason: string | undefined — alasan yang ditampilkan saat disabled
  */
-export default function NextStepBanner({ action, refreshKey, productName }) {
+export default function NextStepBanner({ action, refreshKey, productName, disabled = false, disabledReason }) {
   const [fetched, setFetched] = useState(null)
   useEffect(() => {
     if (action) return
@@ -30,9 +32,18 @@ export default function NextStepBanner({ action, refreshKey, productName }) {
         <p className="text-lg font-black">{a.title}</p>
         <p className="text-xs text-white/80">{a.reason}{a.estimated_minutes ? ` · ±${a.estimated_minutes} menit` : ''}</p>
       </div>
-      <Link to={a.link || '/perjalanan'} className="px-5 py-3 rounded-xl bg-accent font-black text-sm flex items-center justify-center gap-2 whitespace-nowrap">
-        {a.blocked ? <Lock size={14} /> : null}{a.step_key ? 'Simpan & lanjut' : 'Lihat perjalanan'} <ArrowRight size={14} />
-      </Link>
+      {disabled ? (
+        <div className="flex flex-col items-stretch sm:items-end gap-1">
+          <button type="button" disabled aria-disabled="true" className="px-5 py-3 rounded-xl bg-accent font-black text-sm flex items-center justify-center gap-2 whitespace-nowrap opacity-50">
+            <Lock size={14} /> Lanjut <ArrowRight size={14} />
+          </button>
+          {disabledReason && <p className="text-[11px] text-white/70">{disabledReason}</p>}
+        </div>
+      ) : (
+        <Link to={a.link || '/perjalanan'} className="px-5 py-3 rounded-xl bg-accent font-black text-sm flex items-center justify-center gap-2 whitespace-nowrap">
+          {a.blocked ? <Lock size={14} /> : null}{a.step_key ? 'Lanjut' : 'Lihat perjalanan'} <ArrowRight size={14} />
+        </Link>
+      )}
     </aside>
   )
 }

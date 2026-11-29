@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { cleanForSpeech } from '../utils/speech'
-import { Volume2, Square, ExternalLink, Zap } from 'lucide-react'
+import { Volume2, Square, ExternalLink, Zap, Loader } from 'lucide-react'
 import { sendChatMessage } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
 import AIThinkingPanel from './AIThinkingPanel'
@@ -276,7 +276,7 @@ export default function VoiceDemoSection() {
   }
 
   const handleTextSubmit = () => {
-    if (!inputText.trim()) return
+    if (!inputText.trim() || status === 'processing') return
     handleQuery(inputText)
   }
 
@@ -346,6 +346,7 @@ export default function VoiceDemoSection() {
         <div className="flex flex-col items-center gap-6 mb-10">
           <button
             onClick={handleMic}
+            disabled={status === 'processing'}
             className={`w-28 h-28 rounded-full flex items-center justify-center text-white shadow-2xl transition-all hover:scale-105 active:scale-95 ${STATUS[status].color}`}
             aria-label={status === 'listening' ? 'Tekan untuk berhenti' : 'Tekan untuk mulai berbicara'}
           >
@@ -379,8 +380,8 @@ export default function VoiceDemoSection() {
             onChange={e => setInputText(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleTextSubmit()}
           />
-          <button onClick={handleTextSubmit} className="btn-primary px-8 py-4 justify-center whitespace-nowrap" aria-label="Kirim pertanyaan">
-            Kirim
+          <button onClick={handleTextSubmit} disabled={status === 'processing'} className="btn-primary px-8 py-4 justify-center whitespace-nowrap" aria-label="Kirim pertanyaan">
+            {status === 'processing' && <Loader size={18} className="animate-spin" aria-hidden="true" />} Kirim
           </button>
         </div>
 
@@ -388,7 +389,8 @@ export default function VoiceDemoSection() {
         <div className="flex flex-wrap gap-2 justify-center mb-8" role="group" aria-label="Contoh pertanyaan">
           {EXAMPLES.map((ex, i) => (
             <button key={i}
-              className="px-3 py-1.5 bg-accent-light border border-accent/10 rounded-full text-xs text-accent font-bold hover:bg-accent hover:text-white transition-all"
+              className="px-3 py-1.5 bg-accent-light border border-accent/10 rounded-full text-xs text-accent font-bold hover:bg-accent hover:text-white transition-all disabled:opacity-60 disabled:hover:bg-accent-light disabled:hover:text-accent"
+              disabled={status === 'processing'}
               onClick={() => { setInputText(ex); handleQuery(ex) }}
             >
               {ex}
