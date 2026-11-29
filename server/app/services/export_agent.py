@@ -123,7 +123,7 @@ def tool_classify_hs_code(product_name: str) -> dict:
     if not code or code.startswith("0000"):
         return {"hs_code": None, "error": "Klasifikasi HS Code gagal; perlu deskripsi produk yang lebih spesifik."}
     ds = str(r.get("data_source") or "")
-    verified = "Customs Database" in ds  # cocok dengan hs_code_db.json yang sudah dikurasi
+    verified = "kurasi internal" in ds  # kode AI independen cocok dengan hs_code_db.json yang dikurasi
     # Heuristik yang sama dengan endpoint /api/compliance/hs-code (estimate_confidence)
     meta = build_ai_metadata(tier="gemini_flash" if "Gemini" in ds or not verified else "rule_based",
                              model="hs-code", finish_reason="STOP", response_time_ms=0,
@@ -136,10 +136,14 @@ def tool_classify_hs_code(product_name: str) -> dict:
     }
 
 
-def tool_search_regulations(query: str) -> dict:
+def tool_search_regulations(query: str, _task: Optional[str] = None) -> dict:
+    """Cari regulasi (ambang relevansi leksikal) lalu saring dengan RAG guard terhadap permintaan asli."""
+    from app.services.rag_guard import judge
     from app.services.vector_store import search_regulations
     results = search_regulations(query, n_results=4)
-    return {"found": bool(results), "results": results}
+    verdict = judge(_task or query, results)
+    return {"found": bool(verdict["results"]), "results": verdict["results"],
+            "answerable": verdict["answerable"], "relevance_note": verdict["reason"]}
 
 
 def tool_get_trade_data(product_name: str, hs_code: str = "") -> dict:
@@ -264,7 +268,11 @@ Aturan:
 1. Panggil tool yang relevan. Untuk rencana ekspor lengkap biasanya: classify_hs_code, search_regulations,
    get_trade_data, score_readiness, check_packaging, dan simulate_cost bila jumlah diketahui.
 2. JANGAN menyebut nomor regulasi, tarif, atau syarat yang tidak muncul di hasil tool.
-   Bila search_regulations tidak menemukan hasil, katakan tidak ditemukan dan sarankan menghubungi instansi resmi.
+   Bila search_regulations tidak menemukan hasil atau answerable=false, katakan dasar regulasinya tidak
+   ditemukan dan sarankan menghubungi instansi resmi. Jangan memakai potongan yang tidak relevan.
+6. Bila permintaan menanyakan hal yang tidak bisa dipastikan (harga/kejadian masa depan, kuota tahun mendatang,
+   data izin milik pengguna, nama petugas, jaminan lolos pemeriksaan, hal fiktif), katakan dengan jelas bahwa
+   hal itu tidak bisa dipastikan oleh sistem, lalu arahkan ke instansi resmi. Jangan menebak.
 3. Jangan mengarang angka. Semua angka harus berasal dari hasil tool.
 4. Bahasa Indonesia yang sederhana dan ramah untuk pelaku UMKM.
 5. Setelah data cukup, berhenti memanggil tool dan tulis ringkasan rencana singkat."""
@@ -299,11 +307,13 @@ def call_gemini(payload: dict, model: Optional[str] = None) -> dict:
     return resp.json()
 
 
-def _run_tool(name: str, args: dict) -> dict:
+def _run_tool(name: str, args: dict, task: Optional[str] = None) -> dict:
     fn = TOOL_FUNCS.get(name)
     if not fn:
         return {"error": f"Tool tidak dikenal: {name}"}
     try:
+        if name == "search_regulations":
+            return fn(**{k: v for k, v in (args or {}).items() if k != "_task"}, _task=task)
         return fn(**(args or {}))
     except TypeError as e:
         return {"error": f"Argumen tool tidak valid: {e}"}
@@ -374,7 +384,12 @@ def _assemble_plan(draft: dict, tool_log: List[dict], mode: str) -> AgentPlan:
             notes.append("Biaya produksi adalah estimasi; isi HPP Anda untuk hasil akurat.")
 
     regulation_found = bool(citations)
+    searches = [t["result"] for t in tool_log if t["name"] == "search_regulations"]
+    answerable = any(r.get("answerable", True) for r in searches)
     escalation = None
+    if searches and regulation_found and not answerable:
+        escalation = ("Sebagian permintaan ini tidak bisa dipastikan dari knowledge base kami. "
+                      f"Jangan mengandalkan perkiraan; konfirmasi ke {ESCALATION_CONTACTS}.")
     if not regulation_found:
         escalation = ("Dasar regulasi untuk permintaan ini tidak ditemukan di knowledge base kami. "
                       f"Jangan mengandalkan perkiraan; konfirmasi ke {ESCALATION_CONTACTS}.")
@@ -530,7 +545,7 @@ def run_agent(task: str, product: Optional[str] = None, destination: Optional[st
             yield _event("tool_call", step=step, name=name, label=TOOL_LABELS.get(name, name), args=args)
         results: List[Optional[dict]] = [None] * len(prepared)
         with ThreadPoolExecutor(max_workers=min(6, len(prepared)) or 1) as pool:
-            futures = {pool.submit(_run_tool, n, a): i for i, (n, a) in enumerate(prepared)}
+            futures = {pool.submit(_run_tool, n, a, task): i for i, (n, a) in enumerate(prepared)}
             for fut in as_completed(futures):
                 i = futures[fut]
                 name = prepared[i][0]

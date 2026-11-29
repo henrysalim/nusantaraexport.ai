@@ -61,7 +61,7 @@ Your response must be a JSON object with this exact structure:
   "key_deadlines": [
     {{
       "deadline": "Name of document/milestone (e.g., 'Phytosanitary Certificate', 'Sertifikat Fumigasi', 'Booking Kontainer')",
-      "rule": "Explanation of timeline rule (e.g., 'Diajukan maks. 7 hari sebelum kapal berangkat') in Indonesian",
+      "rule": "Explanation of timeline rule (e.g., 'Diajukan paling cepat 7 hari sebelum perkiraan ekspor, sebelum barang masuk kawasan pabean') in Indonesian",
       "priority": "high" or "medium" or "low"
     }}
   ],
@@ -105,8 +105,8 @@ def get_fallback_calendar(commodity: str, destination: str) -> dict:
     
     # Deadlines default
     key_deadlines = [
-        {"deadline": "Surat Keterangan Asal (SKA)", "rule": "Diajukan maks. 3-7 hari setelah kapal berangkat untuk klaim tarif FTA", "priority": "high"},
-        {"deadline": "Pemberitahuan Ekspor Barang (PEB)", "rule": "Diajukan paling lambat 7 hari sebelum kapal berangkat", "priority": "high"},
+        {"deadline": "Surat Keterangan Asal (SKA)", "rule": "Ajukan lewat e-SKA sekitar tanggal pengapalan agar bisa dipakai buyer untuk klaim tarif FTA (cek ketentuan IPSKA)", "priority": "high"},
+        {"deadline": "Pemberitahuan Ekspor Barang (PEB)", "rule": "Diajukan paling cepat 7 hari sebelum perkiraan ekspor dan sebelum barang masuk kawasan pabean", "priority": "high"},
         {"deadline": "Booking Kontainer (FCL/LCL)", "rule": "Minimal 14 hari sebelum target pelayaran demi ketersediaan ruang", "priority": "medium"},
     ]
     

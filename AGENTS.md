@@ -88,11 +88,13 @@ Poin penting:
 
 - **`server/` adalah backend utama** (FastAPI, port `8081`). Entry lokal: `server/app/main.py`; entry Vercel: `server/api/index.py`.
 - **`ai-services/` DEPRECATED** (stub ASR, TTS, HS code, market gap, llm; lihat `ai-services/DEPRECATED.md`). Logika AI yang dipakai ada di `server/app/services/`. Jangan menambah fitur ke `ai-services/`.
-- **LLM fallback 2 tier** (lihat docstring `server/app/services/llm_service.py`, class `LLMService`):
+- **LLM fallback 3 tier** (lihat `server/app/services/llm_service.py` dan `openai_fallback.py`):
   1. Google Gemini (`GEMINI_MODEL`, default `gemini-3.5-flash-lite`; chat memakai `GEMINI_SEARCH_MODEL` untuk Google Search grounding, retry ke model Gemini cadangan bila 429/503) — primer.
-  2. Rule-based engine — selalu jalan, tidak boleh crash.
+  2. OpenAI (`OPENAI_MODEL`, default `gpt-5-mini`) bila Gemini gagal/429 — tier `backup_llm`.
+  3. Rule-based engine — selalu jalan, tidak boleh crash.
   Tier Cendol/HuggingFace **sudah dihapus** atas keputusan tim (Nov 2026). Jangan menambahkannya kembali.
-- **RAG** memakai **PostgreSQL full-text search (tsvector)** di `services/vector_store.py` — bukan ChromaDB/pgvector, walaupun beberapa nama, docstring, dan teks di `main.py` masih menyebut ChromaDB.
+- **RAG** memakai **PostgreSQL full-text search (tsvector)** di `services/vector_store.py` dengan skor `relevance` (IDF) dan ambang `RAG_MIN_RELEVANCE`, lalu disaring `services/rag_guard.py` (LLM menilai relevansi & apakah pertanyaan bisa dijawab). Ambang hanya boleh disetel di set `dev` (`server/eval/`). Isi knowledge base & status verifikasinya: `docs/lomba/KB_REVIEW.md`.
+- **Setup database Supabase baru**: `database/supabase_full_setup.sql` (dibangkitkan oleh `python3 database/build_supabase_setup.py` — jalankan ulang setiap menambah file SQL).
 - **Database**: PostgreSQL via `psycopg2` dengan helper `execute_query` dan `execute_auth_query` di `server/app/config/db_config.py`. Redis (Upstash) di `server/app/config/redis_config.py`.
 - **Frontend**: React 19, Vite 8, `react-router-dom` 7, `axios`, `lucide-react` (ikon), `gsap` (animasi). **Tailwind dimuat via CDN** di `frontend/index.html` (bukan paket npm) dengan tema kustom: `accent #C41E3A`, `accent-light #FEE2E2`, font *Google Sans*.
 
@@ -207,7 +209,7 @@ Produk ini memberi informasi regulasi ekspor — kesalahan bisa merugikan UMKM. 
 - **Temperature rendah** (≈0.2) untuk jawaban regulasi.
 - **Explainable AI**: blok `<thinking>` diekstrak dan ditampilkan sebagai "Proses Berpikir AI".
 - **Metadata transparansi**: kembalikan `ai_metadata` (tier, confidence, model, latency) dan `inference_id` untuk feedback Human-in-the-loop (`AIFeedbackWidget`).
-- Pertahankan **fallback 2 tier** (Gemini → rule-based) — jangan hapus tier tanpa persetujuan user.
+- Pertahankan **fallback 3 tier** (Gemini → OpenAI → rule-based) — jangan hapus tier tanpa persetujuan user.
 
 ---
 

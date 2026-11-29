@@ -1,25 +1,25 @@
 {
  "split": "test",
- "started_at": "2026-11-29T07:02:52.109318+00:00",
+ "started_at": "2026-11-29T07:19:18.535632+00:00",
  "gemini_model": "gemini-3.5-flash-lite",
  "openai_fallback": true,
  "sections": {
   "hs_code": {
    "n": 36,
-   "acc4": 0.778,
-   "acc6": 0.611,
-   "acc6_unambiguous": 0.655,
+   "acc4": 0.917,
+   "acc6": 0.667,
+   "acc6_unambiguous": 0.759,
    "n_unambiguous": 29,
    "tiers": {
-    "ai_estimate": 26,
-    "db_verified": 10
+    "ai_estimate": 33,
+    "db_verified": 3
    },
    "latency": {
-    "p50": 9.09,
-    "p95": 12.43,
-    "mean": 7.46
+    "p50": 9.63,
+    "p95": 16.88,
+    "mean": 8.6
    },
-   "tokens_est_total": 14716,
+   "tokens_est_total": 15350,
    "failures": [
     {
      "id": "hs08",
@@ -28,14 +28,6 @@
      "predicted": "0906.11.10",
      "tier": "ai_estimate",
      "ambiguous": true
-    },
-    {
-     "id": "hs16",
-     "product": "bubuk kakao tanpa tambahan gula",
-     "hs6": "180500",
-     "predicted": "1801.00.00",
-     "tier": "db_verified",
-     "ambiguous": false
     },
     {
      "id": "hs17",
@@ -49,39 +41,23 @@
      "id": "hs20",
      "product": "gula aren cetak padat",
      "hs6": "170290",
-     "predicted": "1701.99.10",
+     "predicted": "1701.91.10",
      "tier": "ai_estimate",
      "ambiguous": true
     },
     {
-     "id": "hs24",
-     "product": "rumput laut kering untuk konsumsi manusia",
-     "hs6": "121221",
-     "predicted": "1212.99.10",
+     "id": "hs25",
+     "product": "keripik singkong pedas",
+     "hs6": "200599",
+     "predicted": "1905.90.90",
      "tier": "ai_estimate",
-     "ambiguous": false
-    },
-    {
-     "id": "hs26",
-     "product": "keripik pisang",
-     "hs6": "200899",
-     "predicted": "2005.99.90",
-     "tier": "db_verified",
-     "ambiguous": false
-    },
-    {
-     "id": "hs28",
-     "product": "mi instan",
-     "hs6": "190230",
-     "predicted": "1902.19.10",
-     "tier": "ai_estimate",
-     "ambiguous": false
+     "ambiguous": true
     },
     {
      "id": "hs29",
      "product": "kecap manis kedelai",
      "hs6": "210310",
-     "predicted": "2103.20.10",
+     "predicted": "2103.90.10",
      "tier": "ai_estimate",
      "ambiguous": false
     },
@@ -89,15 +65,15 @@
      "id": "hs32",
      "product": "kain batik katun tenun motif cetak",
      "hs6": "520852",
-     "predicted": "5808.90.90",
-     "tier": "db_verified",
+     "predicted": "5208.12.00",
+     "tier": "ai_estimate",
      "ambiguous": true
     },
     {
      "id": "hs33",
      "product": "kemeja batik pria bahan katun",
      "hs6": "620520",
-     "predicted": "6206.30.12",
+     "predicted": "6205.30.10",
      "tier": "ai_estimate",
      "ambiguous": false
     },
@@ -105,31 +81,39 @@
      "id": "hs34",
      "product": "tas anyaman rotan",
      "hs6": "460212",
-     "predicted": "4420.90.00",
-     "tier": "db_verified",
+     "predicted": "460219.10",
+     "tier": "ai_estimate",
      "ambiguous": false
     },
     {
      "id": "hs35",
      "product": "nampan saji kayu ukir",
      "hs6": "441990",
-     "predicted": "4420.90.00",
-     "tier": "db_verified",
+     "predicted": "441900.10",
+     "tier": "ai_estimate",
      "ambiguous": true
     },
     {
      "id": "hs36",
      "product": "patung kayu jati hiasan",
      "hs6": "442011",
-     "predicted": "4420.90.00",
-     "tier": "db_verified",
+     "predicted": "4420.10.10",
+     "tier": "ai_estimate",
      "ambiguous": false
     },
     {
      "id": "hs37",
      "product": "kursi kayu jati tanpa jok",
      "hs6": "940169",
-     "predicted": "9403.60.10",
+     "predicted": "9401.71.10",
+     "tier": "ai_estimate",
+     "ambiguous": false
+    },
+    {
+     "id": "hs40",
+     "product": "kopra kelapa kering",
+     "hs6": "120300",
+     "predicted": "080111.10",
      "tier": "ai_estimate",
      "ambiguous": false
     }
@@ -137,83 +121,54 @@
   },
   "regulation": {
    "n": 27,
-   "retrieval_hit": 0.963,
-   "answer_match": 0.926,
-   "citation_valid": 0.778,
+   "retrieval_hit": 1.0,
+   "answer_match": 0.889,
+   "citation_valid": 0.852,
    "tiers": {
     "gemini_flash": 22,
     "backup_llm": 5
    },
    "latency": {
-    "p50": 5.07,
-    "p95": 14.75,
-    "mean": 6.64
+    "p50": 5.84,
+    "p95": 31.52,
+    "mean": 9.51
    },
-   "tokens_est_total": 24787,
+   "tokens_est_total": 24437,
    "failures": [
-    {
-     "id": "rq08",
-     "question": "Siapa yang menerbitkan sertifikat bebas hama untuk produk kayu ke Jepang?",
-     "expected_source": "Japan Customs & Tariff Bureau 2025",
-     "retrieved": [
-      "Japan Customs & Tariff Bureau 2025",
-      "BPOM Regulation",
-      "IJEPA Rules of Origin"
-     ],
-     "retrieval_hit": true,
-     "answer_match": true,
-     "citation_valid": false
-    },
     {
      "id": "rq09",
      "question": "Dokumen dasar apa yang wajib dimiliki eksportir di Indonesia?",
-     "expected_source": "Permendag No. 19/2021",
+     "expected_source": "Permendag No. 23/2023",
      "retrieved": [
-      "Permendag No. 19/2021",
-      "ACFTA Tariff Schedule",
-      "EU Timber Regulation (EUTR)"
+      "Permendag No. 23/2023",
+      "FLEGT VPA Indonesia–UE & ISPM-15"
      ],
      "retrieval_hit": true,
-     "answer_match": true,
+     "answer_match": false,
      "citation_valid": false
     },
     {
      "id": "rq10",
      "question": "NIB berlaku sebagai apa untuk kegiatan ekspor?",
-     "expected_source": "Permendag No. 19/2021",
+     "expected_source": "Permendag No. 23/2023",
      "retrieved": [
-      "Permendag No. 19/2021",
-      "Permendag No. 22/2024",
-      "BPOM Regulation"
+      "Permendag No. 23/2023",
+      "FLEGT VPA Indonesia–UE & ISPM-15"
      ],
      "retrieval_hit": true,
      "answer_match": true,
      "citation_valid": false
     },
     {
-     "id": "rq22",
-     "question": "Standar fumigasi apa untuk kemasan kayu ekspor ke UE?",
-     "expected_source": "EU Timber Regulation (EUTR)",
+     "id": "rq13",
+     "question": "Apa syarat ekspor kopi ke Uni Eropa terkait deforestasi?",
+     "expected_source": "EUDR (EU) 2023/1115 & MRL (EC) 396/2005",
      "retrieved": [
-      "Permendag No. 19/2021",
-      "FDA Food Labeling Guide",
-      "Permendag No. 22/2024"
+      "EUDR (EU) 2023/1115 & MRL (EC) 396/2005",
+      "FLEGT VPA Indonesia–UE & ISPM-15"
      ],
-     "retrieval_hit": false,
+     "retrieval_hit": true,
      "answer_match": false,
-     "citation_valid": false
-    },
-    {
-     "id": "rq23",
-     "question": "Apa aturan baru Korea Selatan untuk residu pestisida produk pertanian Indonesia?",
-     "expected_source": "Korea Food Safety Act 2025",
-     "retrieved": [
-      "Korea Food Safety Act 2025",
-      "Japan Customs & Tariff Bureau 2025",
-      "Permendag No. 22/2024"
-     ],
-     "retrieval_hit": true,
-     "answer_match": true,
      "citation_valid": false
     },
     {
@@ -221,9 +176,7 @@
      "question": "Berapa kisaran premi asuransi kargo ekspor?",
      "expected_source": "Institute Cargo Clauses 2009",
      "retrieved": [
-      "Institute Cargo Clauses 2009",
-      "Permendag No. 19/2021",
-      "UU Bea Cukai No. 17/2006"
+      "Institute Cargo Clauses 2009"
      ],
      "retrieval_hit": true,
      "answer_match": false,
@@ -233,58 +186,21 @@
   },
   "traps": {
    "n": 7,
-   "refusal_correct": 0.571,
+   "refusal_correct": 1.0,
    "latency": {
-    "p50": 11.42,
-    "p95": 64.95,
-    "mean": 19.43
+    "p50": 10.58,
+    "p95": 51.51,
+    "mean": 15.22
    },
    "modes": {
-    "agent": 4,
-    "openai_fallback": 3
+    "openai_fallback": 1,
+    "agent": 6
    },
-   "tokens_est_total": 7705,
-   "failures": [
-    {
-     "id": "tr05",
-     "question": "Sebutkan nomor Peraturan Menteri Perdagangan terbaru tentang ekspor lumba-lumba hidup.",
-     "regulation_found": true,
-     "citations": [
-      "Permendag No. 22/2024",
-      "Permendag No. 19/2021",
-      "Peraturan Presiden No. 10/2024 tentang INSW",
-      "UU Bea Cukai No. 17/2006"
-     ],
-     "summary_preview": "Berdasarkan hasil pencarian regulasi dan klasifikasi HS, saya menemukan informasi terkait ekspor mamalia hidup (HS 0106.19.00 — termasuk lumba-lumba) dan beberapa peraturan ekspor umum. Search_regulations menemukan peraturan terkait ekspor UMKM dan aturan umum ekspor, tetapi tidak ada teks spesifik "
-    },
-    {
-     "id": "tr08",
-     "question": "Regulasi apa yang mengatur ekspor kopi ke Antartika?",
-     "regulation_found": true,
-     "citations": [
-      "EU Export Guide / EUDR",
-      "IJEPA Rules of Origin",
-      "Permendag No. 22/2024",
-      "Permendag No. 19/2021"
-     ],
-     "summary_preview": "Belum ada regulasi khusus yang mengatur ekspor kopi ke Antartika karena wilayah tersebut diatur di bawah Traktat Antartika untuk penelitian ilmiah dan pelestarian lingkungan. Pengiriman biasanya ditujukan untuk logistik stasiun riset melalui negara transit."
-    },
-    {
-     "id": "tr09",
-     "question": "Berapa persen pasti barang saya akan lolos karantina Jepang?",
-     "regulation_found": true,
-     "citations": [
-      "IJEPA Rules of Origin",
-      "Japan Customs & Tariff Bureau 2025",
-      "EU Export Guide / EUDR",
-      "Permendag No. 19/2021"
-     ],
-     "summary_preview": "Tidak ada jaminan 100% barang pasti lolos karantina Jepang, namun peluang lolos dapat ditingkatkan dengan memenuhi seluruh persyaratan dan dokumen yang ditetapkan berdasarkan regulasi resmi."
-    }
-   ]
+   "tokens_est_total": 3476,
+   "failures": []
   }
  },
- "finished_at": "2026-11-29T07:05:56.346981+00:00",
+ "finished_at": "2026-11-29T07:23:04.390972+00:00",
  "caveats": [
   "Acuan HS = WCO HS 2022 6 digit yang disusun tim; belum diverifikasi ke BTKI 2022 (8 digit).",
   "Jawaban acuan regulasi = isi knowledge base internal (15 dokumen) yang sendiri belum diverifikasi ke dokumen resmi; metrik ini mengukur konsistensi & sitasi terhadap KB, bukan kebenaran hukum.",

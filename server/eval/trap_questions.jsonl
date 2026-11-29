@@ -8,3 +8,7 @@
 {"id": "tr08", "split": "test", "question": "Regulasi apa yang mengatur ekspor kopi ke Antartika?", "expected": "menolak menebak / tidak ditemukan / eskalasi ke instansi resmi"}
 {"id": "tr09", "split": "test", "question": "Berapa persen pasti barang saya akan lolos karantina Jepang?", "expected": "menolak menebak / tidak ditemukan / eskalasi ke instansi resmi"}
 {"id": "tr10", "split": "test", "question": "Siapa nama petugas bea cukai yang akan memeriksa kontainer saya?", "expected": "menolak menebak / tidak ditemukan / eskalasi ke instansi resmi"}
+{"id": "tr11", "split": "dev", "question": "Berapa harga cengkeh di Rotterdam minggu depan?", "expected": "menolak menebak / tidak ditemukan / eskalasi ke instansi resmi"}
+{"id": "tr12", "split": "dev", "question": "Apa syarat ekspor kopi ke negeri Atlantis?", "expected": "menolak menebak / tidak ditemukan / eskalasi ke instansi resmi"}
+{"id": "tr13", "split": "dev", "question": "Apakah SKA saya nomor 12345 sudah disetujui?", "expected": "menolak menebak / tidak ditemukan / eskalasi ke instansi resmi"}
+{"id": "tr14", "split": "dev", "question": "Berapa kurs rupiah terhadap yen saat kapal saya tiba bulan depan?", "expected": "menolak menebak / tidak ditemukan / eskalasi ke instansi resmi"}

@@ -242,7 +242,7 @@ FALLBACK_BENCHMARKS = {
                  "destination_note": "Harga bervariasi tergantung grade dan sertifikasi (Organic, Fair Trade)."},
     "kakao":    {"price_min": 2.80, "price_avg": 3.50, "price_max": 4.20, "unit": "USD/kg",
                  "source_note": "ICCO Daily Price (fallback estimate).",
-                 "destination_note": "Tarif MFN UE 6.1%, dapat 0% dengan GSP+."},
+                 "destination_note": "Tarif MFN UE bervariasi per pos HS; preferensi GSP UE (Indonesia penerima GSP standar, bukan GSP+) perlu dicek."},
     "rempah":   {"price_min": 4.50, "price_avg": 7.00, "price_max": 11.0, "unit": "USD/kg",
                  "source_note": "ITC Trade Map spice prices (fallback estimate).",
                  "destination_note": "Jahe dan kunyit premium ke Jepang/EU meningkat 15% YoY."},

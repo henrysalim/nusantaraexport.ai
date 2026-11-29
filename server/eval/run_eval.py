@@ -52,7 +52,7 @@ def tier_of_source(ds):
     ds = str(ds or "")
     if "kata kunci" in ds:
         return "keyword_fallback"
-    if "Customs Database" in ds:
+    if "kurasi internal" in ds or "Customs Database" in ds:
         return "db_verified"
     if "Gemini" in ds or "Estimasi AI" in ds:
         return "ai_estimate"
