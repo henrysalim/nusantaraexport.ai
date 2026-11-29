@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Lock, Route } from 'lucide-react'
 import { getNextAction } from '../services/api'
@@ -19,10 +19,11 @@ import { featureOfTab, lockReason } from '../lib/featureAccess'
 export default function NextStepBanner({ refreshKey, productName, currentTab, disabled = false, disabledReason }) {
   const [action, setAction] = useState(null)
   const { tier } = useSubscription()
-  const load = useCallback(() => {
-    getNextAction(productName).then((r) => setAction(r.data)).catch(() => setAction(null))
-  }, [productName])
-  useEffect(() => { load() }, [load, refreshKey])
+  useEffect(() => {
+    let alive = true // abaikan respons usang bila props berubah / komponen dilepas
+    getNextAction(productName).then((r) => alive && setAction(r.data)).catch(() => alive && setAction(null))
+    return () => { alive = false }
+  }, [productName, refreshKey])
 
   if (!action) return null
   const link = action.link || '/perjalanan'
@@ -54,10 +55,10 @@ export default function NextStepBanner({ refreshKey, productName, currentTab, di
             {disabledReason && <p className="text-[11px] text-white/70">{disabledReason}</p>}
           </div>
         ) : (
-        <Link to={reasonLocked && !sameTab ? '/langganan' : to}
-          className="px-5 py-3 rounded-xl bg-accent font-black text-sm flex items-center justify-center gap-2 whitespace-nowrap">
-          {reasonLocked && !sameTab ? <>Lihat paket <ArrowRight size={14} /></> : <>{label} <ArrowRight size={14} /></>}
-        </Link>
+          <Link to={reasonLocked && !sameTab ? '/langganan' : to}
+            className="px-5 py-3 rounded-xl bg-accent font-black text-sm flex items-center justify-center gap-2 whitespace-nowrap">
+            {reasonLocked && !sameTab ? <>Lihat paket <ArrowRight size={14} /></> : <>{label} <ArrowRight size={14} /></>}
+          </Link>
         )}
       </div>
     </aside>

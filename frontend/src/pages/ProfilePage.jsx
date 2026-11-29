@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { useSubscription, TIERS, TOKEN_QUOTA } from '../context/SubscriptionContext'
 import { Link } from 'react-router-dom'
 import api from '../services/api'
+import PageLoader from '../components/PageLoader'
 
 const Field = ({ id, label, type = 'text', disabled = false, ...props }) => (
   <div>
@@ -104,9 +105,7 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-soft flex items-center justify-center">
-        <Loader className="animate-spin text-accent" size={40} />
-      </div>
+    <PageLoader />
     )
   }
 

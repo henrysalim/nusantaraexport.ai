@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Circle, Loader2, Lock, PlayCircle, Plus, Route } from 'lucide-react'
+import { CheckCircle2, Circle, Loader, Lock, PlayCircle, Plus, Route } from 'lucide-react'
 import { createJourney, getMyJourneys, getMyProducts, updateJourney, updateJourneyStep } from '../services/api'
 import { useAuth } from '../context/AuthContext'
+import PageLoader from '../components/PageLoader'
 
 const DESTINATIONS = [['de', 'Jerman'], ['us', 'Amerika Serikat'], ['jp', 'Jepang'], ['cn', 'Tiongkok'], ['nl', 'Belanda'],
   ['kr', 'Korea Selatan'], ['au', 'Australia'], ['sg', 'Singapura'], ['gb', 'Inggris']]
@@ -38,10 +39,11 @@ export default function JourneyPage() {
   const [products, setProducts] = useState([])
   const [form, setForm] = useState({ product_name: '', destination: 'de', product_id: '' })
   const [busy, setBusy] = useState(false)
+  const [updating, setUpdating] = useState(false) // konfirmasi langkah / hubungkan produk
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
-    getMyJourneys().then((r) => { setJourneys(r.data); setActiveId((a) => a || r.data[0]?.id || null) }).catch(() => setJourneys([]))
+    return getMyJourneys().then((r) => { setJourneys(r.data); setActiveId((a) => a || r.data[0]?.id || null) }).catch(() => setJourneys([]))
   }, [])
   useEffect(() => { load() }, [load])
   useEffect(() => { if (user?.role !== 'buyer') getMyProducts().then((r) => setProducts(r.data)).catch(() => {}) }, [user])
@@ -50,18 +52,24 @@ export default function JourneyPage() {
     e.preventDefault(); setBusy(true); setError('')
     try {
       const r = await createJourney({ ...form, product_id: form.product_id || undefined })
-      setActiveId(r.data.id); setForm({ product_name: '', destination: 'de', product_id: '' }); load()
+      setActiveId(r.data.id); setForm({ product_name: '', destination: 'de', product_id: '' }); await load()
     } catch (err) { setError(err?.response?.data?.detail || 'Gagal membuat perjalanan.') }
     finally { setBusy(false) }
   }
-  const confirm = async (j, key) => { await updateJourneyStep(j.id, key, { status: 'selesai' }); load() }
-  const linkProduct = async (j, pid) => { await updateJourney(j.id, { product_id: pid }); load() }
+  const runUpdate = async (fn, failMsg) => {
+    if (updating) return
+    setUpdating(true); setError('')
+    try { await fn(); await load() }
+    catch (err) { setError(err?.response?.data?.detail || failMsg) }
+    finally { setUpdating(false) }
+  }
+  const confirm = (j, key) => runUpdate(() => updateJourneyStep(j.id, key, { status: 'selesai' }), 'Gagal memperbarui langkah.')
+  const linkProduct = (j, pid) => runUpdate(() => updateJourney(j.id, { product_id: pid }), 'Gagal menghubungkan produk.')
 
   if (user?.role === 'buyer') {
     return <main className="pt-28 px-4 text-center text-secondary">Perjalanan ekspor untuk penjual. Buyer: lihat <Link to="/katalog" className="underline">katalog</Link> & <Link to="/rfq" className="underline">RFQ</Link>.</main>
   }
-  if (!journeys) return <main className="pt-28"><Loader2 className="animate-spin mx-auto text-secondary/40" /></main>
-  const j = journeys.find((x) => x.id === activeId)
+  const j = journeys?.find((x) => x.id === activeId)
   const nba = j?.next_best_action
   const input = 'w-full px-3 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary'
 
@@ -71,6 +79,7 @@ export default function JourneyPage() {
         <h1 className="text-3xl font-black text-secondary flex items-center gap-2"><Route /> Perjalanan Ekspor</h1>
         <p className="text-sm text-secondary/60 mb-6">Satu jalur dari produk sampai pembeli. Hasil setiap fitur tersimpan otomatis di sini.</p>
 
+        {!journeys ? <PageLoader fullPage={false} className="py-24" /> : (<>
         {journeys.length > 1 && (
           <div className="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Pilih perjalanan">
             {journeys.map((x) => (
@@ -82,8 +91,15 @@ export default function JourneyPage() {
           </div>
         )}
 
+        {busy && (
+          <section className="journey-reveal bg-white danantara-card rounded-2xl p-5 mb-4" aria-live="polite">
+            <PageLoader fullPage={false} className="py-6" />
+            <p className="text-center text-sm font-bold text-secondary/60">Menyiapkan perjalanan ekspor Anda...</p>
+          </section>
+        )}
+
         {j && (
-          <>
+          <div key={j.id} className="journey-reveal">
             <section className="bg-white danantara-card rounded-2xl p-5 mb-4">
               <div className="flex justify-between text-xs font-bold text-secondary mb-2">
                 <span>{j.product_name} → {j.destination_name}</span><span>{j.progress.done}/{j.progress.total} langkah</span>
@@ -99,7 +115,7 @@ export default function JourneyPage() {
                 <p className="text-2xl font-black mb-1">{nba.title}</p>
                 <p className="text-sm text-white/80 mb-4">{nba.reason}{nba.estimated_minutes ? ` · ±${nba.estimated_minutes} menit` : ''}</p>
                 {MANUAL[nba.step_key] ? (
-                  <button type="button" onClick={() => confirm(j, nba.step_key)} className="px-6 py-4 rounded-xl bg-accent font-black text-lg">{MANUAL[nba.step_key]}</button>
+                  <button type="button" onClick={() => confirm(j, nba.step_key)} disabled={updating} className="px-6 py-4 rounded-xl bg-accent font-black text-lg inline-flex items-center gap-2 disabled:opacity-60">{updating && <Loader size={20} className="animate-spin" aria-hidden="true" />}{MANUAL[nba.step_key]}</button>
                 ) : (
                   <Link to={nba.link} className="inline-block px-6 py-4 rounded-xl bg-accent font-black text-lg">Mulai: {nba.title} →</Link>
                 )}
@@ -108,7 +124,7 @@ export default function JourneyPage() {
 
             {!j.product_id && products.length > 0 && (
               <label className="block text-xs font-bold text-secondary mb-4">Hubungkan dengan produk di Marketplace (untuk badge & pembeli)
-                <select onChange={(e) => e.target.value && linkProduct(j, e.target.value)} defaultValue="" className={`${input} mt-1`}>
+                <select onChange={(e) => e.target.value && linkProduct(j, e.target.value)} defaultValue="" disabled={updating} className={`${input} mt-1 disabled:opacity-60 disabled:cursor-not-allowed`}>
                   <option value="">Pilih produk…</option>
                   {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
@@ -119,7 +135,7 @@ export default function JourneyPage() {
               {j.steps.map((s, i) => {
                 const st = STATUS[s.status]
                 return (
-                  <li key={s.key} className="flex items-start gap-3">
+                  <li key={s.key} className="journey-reveal flex items-start gap-3" style={{ animationDelay: `${Math.min(i, 10) * 60}ms` }}>
                     <st.Icon size={20} className={`${st.cls} shrink-0 mt-0.5`} aria-hidden="true" />
                     <div className="flex-1">
                       <p className={`text-sm font-black ${s.status === 'terblokir' ? 'text-secondary/40' : 'text-secondary'}`}>{i + 1}. {s.title} <span className="sr-only">({st.label})</span></p>
@@ -133,7 +149,7 @@ export default function JourneyPage() {
                 )
               })}
             </ol>
-          </>
+          </div>
         )}
 
         <section className="bg-white danantara-card rounded-2xl p-5" aria-labelledby="new-journey">
@@ -147,10 +163,11 @@ export default function JourneyPage() {
                 {DESTINATIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </label>
-            <button type="submit" disabled={busy} className="btn-primary px-4 py-3 self-end disabled:opacity-50">{busy ? 'Membuat…' : 'Mulai'}</button>
+            <button type="submit" disabled={busy} className="btn-primary px-4 py-3 self-end disabled:opacity-60 flex items-center justify-center gap-2">{busy ? <><Loader size={16} className="animate-spin" aria-hidden="true" /> Membuat...</> : 'Mulai'}</button>
           </form>
           {error && <p role="alert" className="text-sm font-bold text-red-600 mt-2">{error}</p>}
         </section>
+        </>)}
       </main>
     </div>
   )

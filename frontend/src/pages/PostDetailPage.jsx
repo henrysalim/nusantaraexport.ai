@@ -7,6 +7,7 @@ import {
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import './community.css';
+import PageLoader from '../components/PageLoader'
 
 export default function PostDetailPage() {
   const { postId } = useParams();
@@ -17,6 +18,8 @@ export default function PostDetailPage() {
   const [post, setPost] = useState(null);
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [reacting, setReacting] = useState(false);
+  const [bookmarking, setBookmarking] = useState(false);
   const [error, setError] = useState('');
   
   // Forms State
@@ -53,7 +56,8 @@ export default function PostDetailPage() {
       navigate('/login', { state: { from: `/komunitas/diskusi/${postId}` } });
       return;
     }
-
+    if (reacting) return;
+    setReacting(true);
     try {
       const res = await api.post(`/api/community/posts/${postId}/react`);
       setPost(prev => ({
@@ -63,6 +67,8 @@ export default function PostDetailPage() {
       }));
     } catch (err) {
       console.error('Error upvoting:', err);
+    } finally {
+      setReacting(false);
     }
   };
 
@@ -72,7 +78,8 @@ export default function PostDetailPage() {
       navigate('/login', { state: { from: `/komunitas/diskusi/${postId}` } });
       return;
     }
-
+    if (bookmarking) return;
+    setBookmarking(true);
     try {
       const res = await api.post(`/api/community/posts/${postId}/bookmark`);
       setPost(prev => ({
@@ -81,6 +88,8 @@ export default function PostDetailPage() {
       }));
     } catch (err) {
       console.error('Error bookmarking:', err);
+    } finally {
+      setBookmarking(false);
     }
   };
 
@@ -238,10 +247,7 @@ export default function PostDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-soft">
-        <Loader className="animate-spin text-accent mb-4" size={40} />
-        <span className="text-secondary/50 font-bold">Memuat detail diskusi...</span>
-      </div>
+      <PageLoader />
     );
   }
 
@@ -317,9 +323,10 @@ export default function PostDetailPage() {
           <div className="flex items-center gap-4 border-t border-slate-100 pt-6">
             <button
               onClick={handleUpvote}
-              className={`action-btn-upvote ${post.has_upvoted ? 'active' : 'bg-slate-soft text-secondary/60'}`}
+              disabled={reacting}
+              className={`action-btn-upvote disabled:opacity-60 ${post.has_upvoted ? 'active' : 'bg-slate-soft text-secondary/60'}`}
             >
-              <ThumbsUp size={14} className={post.has_upvoted ? 'fill-accent' : ''} />
+              {reacting ? <Loader size={14} className="animate-spin" /> : <ThumbsUp size={14} className={post.has_upvoted ? 'fill-accent' : ''} />}
               <span>{post.upvotes_count} Dukungan</span>
             </button>
 
@@ -335,10 +342,11 @@ export default function PostDetailPage() {
 
             <button
               onClick={handleBookmark}
-              className={`ml-auto p-2.5 rounded-full transition-colors ${post.has_bookmarked ? 'text-accent bg-accent-light' : 'text-secondary/40 hover:bg-slate-100'}`}
+              disabled={bookmarking}
+              className={`ml-auto p-2.5 rounded-full transition-colors disabled:opacity-60 ${post.has_bookmarked ? 'text-accent bg-accent-light' : 'text-secondary/40 hover:bg-slate-100'}`}
               aria-label="Simpan diskusi"
             >
-              <Bookmark size={18} className={post.has_bookmarked ? 'fill-accent' : ''} />
+              {bookmarking ? <Loader size={18} className="animate-spin" /> : <Bookmark size={18} className={post.has_bookmarked ? 'fill-accent' : ''} />}
             </button>
           </div>
         </div>

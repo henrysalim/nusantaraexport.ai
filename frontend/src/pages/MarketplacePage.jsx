@@ -10,6 +10,7 @@ import {
 import gsap from 'gsap';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import PageLoader from '../components/PageLoader'
 
 const CATEGORIES = ["Semua", "Makanan & Minuman", "Kerajinan", "Tekstil & Pakaian", "Minyak Atsiri", "Furniture"];
 
@@ -231,8 +232,8 @@ export default function MarketplacePage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
-            <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 bg-accent text-white px-3 py-1.5 rounded-lg text-xs font-black">
-              Cari
+            <button type="submit" disabled={loading} className="absolute right-3 top-1/2 -translate-y-1/2 bg-accent text-white px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 disabled:opacity-60">
+              {loading && <Loader size={12} className="animate-spin" aria-hidden="true" />} Cari
             </button>
           </form>
           <div className="flex gap-2 overflow-x-auto pb-2 md:pb-0 hide-scrollbar">
@@ -257,18 +258,15 @@ export default function MarketplacePage() {
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-center gap-3 text-red-600 font-bold">
             <AlertCircle size={20} />
             <span>{error}</span>
-            <button onClick={fetchProducts} className="ml-auto flex items-center gap-1.5 text-sm hover:underline">
-              <RefreshCw size={14} /> Coba lagi
+            <button onClick={fetchProducts} disabled={loading} className="ml-auto flex items-center gap-1.5 text-sm hover:underline disabled:opacity-60">
+              {loading ? <Loader size={14} className="animate-spin" /> : <RefreshCw size={14} />} Coba lagi
             </button>
           </div>
         )}
 
         {/* Loading */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-32">
-            <Loader className="animate-spin text-accent mb-4" size={44} />
-            <span className="text-secondary/50 font-bold">Memuat produk marketplace...</span>
-          </div>
+          <PageLoader fullPage={false} className="py-32" />
         ) : products.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-2xl border border-slate-100">
             <Search size={48} className="mx-auto text-slate-300 mb-4" />

@@ -8,9 +8,24 @@ const AuthContext = createContext(null)
 // Session check interval: every 5 minutes
 const SESSION_CHECK_INTERVAL_MS = 5 * 60 * 1000
 
+const USER_CACHE_KEY = 'ne_user'
+
+// Baca profil user yang di-cache agar UI langsung benar saat refresh.
+// Hanya data profil (bukan token); selalu divalidasi ulang oleh /api/auth/me.
+function readCachedUser() {
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY)
+    const parsed = raw ? JSON.parse(raw) : null
+    return parsed?.id ? parsed : null
+  } catch {
+    return null
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [user, setUser] = useState(readCachedUser)
+  // Bila ada cache, tidak perlu menahan UI: validasi berjalan di belakang layar.
+  const [loading, setLoading] = useState(() => !readCachedUser())
   const [sessionExpired, setSessionExpired] = useState(false)
   const navigate = useNavigate()
   const intervalRef = useRef(null)
@@ -25,12 +40,25 @@ export function AuthProvider({ children }) {
         setUser(userData)
         setSessionExpired(false)
       }
-    } catch {
-      setUser(null)
+    } catch (err) {
+      // Error jaringan/5xx sementara tidak boleh me-logout user yang sudah ter-cache.
+      // Hanya 4xx (mis. 401 sesi tidak valid) yang menghapus user.
+      const status = err?.response?.status
+      if (status && status < 500) setUser(null)
     } finally {
       setLoading(false)
     }
   }, [])
+
+  // Sinkronkan cache profil dengan state user (login/register/logout/expired).
+  useEffect(() => {
+    try {
+      if (user) localStorage.setItem(USER_CACHE_KEY, JSON.stringify(user))
+      else localStorage.removeItem(USER_CACHE_KEY)
+    } catch {
+      // localStorage tidak tersedia — abaikan
+    }
+  }, [user])
 
   // ── On mount: initial auth check + listen for session-expired event
   useEffect(() => {

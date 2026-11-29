@@ -4,7 +4,7 @@
  * Chatbot tab menggunakan token tracking dari SubscriptionContext.
  */
 import { useEffect, useRef, useState } from 'react'
-import { ScanLine, FileText, Camera, TrendingUp, Tag, ClipboardCheck, Bell, Handshake, CalendarDays, AlertOctagon, AlertTriangle, Lock, Zap, Crown, Star, Loader2 } from 'lucide-react'
+import { ScanLine, FileText, Camera, TrendingUp, Tag, ClipboardCheck, Bell, Handshake, CalendarDays, AlertOctagon, AlertTriangle, Lock, Zap, Crown, Star } from 'lucide-react'
 import DocumentGenerator from '../components/DocumentGenerator'
 import MarketAnalysisCard from '../components/MarketAnalysisCard'
 import PackagingChecker from '../components/PackagingChecker'
@@ -20,6 +20,7 @@ import { useSubscription } from '../context/SubscriptionContext'
 import { Link, useSearchParams } from 'react-router-dom'
 import NextStepBanner from '../components/NextStepBanner'
 import ExportJourneyStepper from '../components/ExportJourneyStepper'
+import PageLoader from '../components/PageLoader'
 import { useAuth } from '../context/AuthContext'
 import ActiveProductBar from '../components/ActiveProductBar'
 import { useActiveProduct } from '../context/ActiveProductContext'
@@ -320,7 +321,7 @@ export default function DemoPage() {
         {/* Tab Content */}
         <div id={`panel-${effectiveTab}`} role="tabpanel" aria-label={TABS.find((t) => t.key === effectiveTab)?.label} className="animate-fadeInUp" key={effectiveTab}>
           {/* Tahan konten sampai progres perjalanan dimuat: mencegah fitur terpasang lalu dialihkan */}
-          {!ready ? <div className="py-24 flex justify-center"><Loader2 className="animate-spin text-secondary/40" /></div> : renderContent()}
+          {!ready ? <PageLoader fullPage={false} className="py-24" /> : renderContent()}
         </div>
 
         {/* SATU banner "Langkah berikutnya" untuk seluruh Dashboard */}

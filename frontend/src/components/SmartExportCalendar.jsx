@@ -22,7 +22,7 @@ export default function SmartExportCalendar() {
   const [error, setError] = useState('')
 
   const handleGenerate = async () => {
-    if (!commodity) return
+    if (!commodity.trim() || loading) return
     setLoading(true)
     setResult(null)
     setError('')
@@ -61,7 +61,7 @@ export default function SmartExportCalendar() {
           <input type="text" placeholder="Contoh: Jepang" className="w-full px-4 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary outline-none focus:border-accent text-sm" value={destination} onChange={(e) => setDestination(e.target.value)} />
         </div>
       </div>
-      <button onClick={handleGenerate} disabled={loading} className="btn-primary w-full justify-center py-4 mb-6">
+      <button onClick={handleGenerate} disabled={loading || !commodity.trim()} className="btn-primary w-full justify-center py-4 mb-6">
         {loading ? (
           <span className="flex items-center gap-2">
             <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>

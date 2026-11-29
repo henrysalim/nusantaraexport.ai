@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useActiveProduct } from '../context/ActiveProductContext'
 import ProductLockNote from './ProductLockNote'
-import { Globe } from 'lucide-react'
+import { Globe, Loader } from 'lucide-react'
 import { analyzeMarketGap } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
 import AIThinkingPanel from './AIThinkingPanel'
@@ -66,10 +66,11 @@ export default function MarketAnalysisCard() {
 
         <button
           onClick={handleAnalyze}
-          disabled={loading}
+          disabled={loading || !productName.trim()}
           className="btn-primary w-full justify-center py-4"
           aria-busy={loading}
         >
+          {loading && <Loader size={18} className="animate-spin" aria-hidden="true" />}
           {loading ? 'Menganalisis...' : 'Analisis Celah Pasar'}
         </button>
       </div>

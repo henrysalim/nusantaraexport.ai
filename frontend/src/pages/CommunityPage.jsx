@@ -9,6 +9,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import gsap from 'gsap';
 import './community.css';
+import PageLoader from '../components/PageLoader'
 
 export default function CommunityPage() {
   const { isAuthenticated, user } = useAuth();
@@ -27,6 +28,7 @@ export default function CommunityPage() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [form, setForm] = useState({ category_id: '', title: '', content: '', tags: '' });
   const [formLoading, setFormLoading] = useState(false);
+  const [pendingReact, setPendingReact] = useState(() => new Set());
   const [formError, setFormError] = useState('');
   
   // Refs for GSAP
@@ -130,24 +132,22 @@ export default function CommunityPage() {
   // Submit New Post
   const handleFormSubmit = async (e) => {
     e.preventDefault();
-    setFormLoading(true);
+    if (formLoading) return;
     setFormError('');
 
     if (!form.category_id) {
       setFormError('Harap pilih kategori diskusi.');
-      setFormLoading(false);
       return;
     }
     if (form.title.trim().length < 5) {
       setFormError('Judul minimal 5 karakter.');
-      setFormLoading(false);
       return;
     }
     if (form.content.trim().length < 10) {
       setFormError('Isi diskusi minimal 10 karakter.');
-      setFormLoading(false);
       return;
     }
+    setFormLoading(true);
 
     try {
       const tagsArray = form.tags
@@ -174,7 +174,7 @@ export default function CommunityPage() {
   };
 
   // Toggle Upvote on Card
-  const handleUpvote = async (e, postId, index) => {
+  const handleUpvote = async (e, postId) => {
     e.preventDefault();
     e.stopPropagation();
     if (!isAuthenticated) {
@@ -182,23 +182,24 @@ export default function CommunityPage() {
       return;
     }
 
+    const key = `up-${postId}`;
+    if (pendingReact.has(key)) return;
+    setPendingReact((prev) => new Set(prev).add(key));
     try {
       const res = await api.post(`/api/community/posts/${postId}/react`);
-      // Update local state
-      const updatedPosts = [...posts];
-      updatedPosts[index] = {
-        ...updatedPosts[index],
-        has_upvoted: res.data.has_upvoted,
-        upvotes_count: res.data.upvotes_count
-      };
-      setPosts(updatedPosts);
+      // Update local state (berdasarkan id agar tidak salah sasaran bila daftar berubah)
+      setPosts((prev) => prev.map((p) => (p.id === postId
+        ? { ...p, has_upvoted: res.data.has_upvoted, upvotes_count: res.data.upvotes_count }
+        : p)));
     } catch (err) {
       console.error('Error upvoting:', err);
+    } finally {
+      setPendingReact((prev) => { const n = new Set(prev); n.delete(key); return n; });
     }
   };
 
   // Toggle Bookmark on Card
-  const handleBookmark = async (e, postId, index) => {
+  const handleBookmark = async (e, postId) => {
     e.preventDefault();
     e.stopPropagation();
     if (!isAuthenticated) {
@@ -206,16 +207,16 @@ export default function CommunityPage() {
       return;
     }
 
+    const key = `bm-${postId}`;
+    if (pendingReact.has(key)) return;
+    setPendingReact((prev) => new Set(prev).add(key));
     try {
       const res = await api.post(`/api/community/posts/${postId}/bookmark`);
-      const updatedPosts = [...posts];
-      updatedPosts[index] = {
-        ...updatedPosts[index],
-        has_bookmarked: res.data.has_bookmarked
-      };
-      setPosts(updatedPosts);
+      setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, has_bookmarked: res.data.has_bookmarked } : p)));
     } catch (err) {
       console.error('Error bookmarking:', err);
+    } finally {
+      setPendingReact((prev) => { const n = new Set(prev); n.delete(key); return n; });
     }
   };
 
@@ -292,8 +293,8 @@ export default function CommunityPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
-                <button type="submit" className="absolute left-4 top-1/2 -translate-y-1/2 text-secondary/40">
-                  <Search size={18} />
+                <button type="submit" disabled={loading} aria-label="Cari diskusi" className="absolute left-4 top-1/2 -translate-y-1/2 text-secondary/40 disabled:opacity-50">
+                  {loading ? <Loader size={18} className="animate-spin" /> : <Search size={18} />}
                 </button>
               </form>
 
@@ -324,10 +325,7 @@ export default function CommunityPage() {
 
             {/* Loading Indicator */}
             {loading ? (
-              <div className="flex flex-col items-center justify-center py-20">
-                <Loader className="animate-spin text-accent mb-4" size={40} />
-                <span className="text-secondary/50 font-bold">Memuat postingan forum...</span>
-              </div>
+              <PageLoader fullPage={false} className="py-20" />
             ) : posts.length === 0 ? (
               <div className="glass-panel p-12 rounded-3xl text-center">
                 <MessageSquare className="mx-auto text-secondary/20 mb-4" size={48} />
@@ -390,10 +388,11 @@ export default function CommunityPage() {
                     {/* Card Actions Footer */}
                     <div className="flex items-center gap-4 border-t border-slate-100 pt-4 mt-2">
                       <button
-                        onClick={(e) => handleUpvote(e, post.id, index)}
-                        className={`action-btn-upvote ${post.has_upvoted ? 'active' : 'bg-slate-soft text-secondary/60'}`}
+                        onClick={(e) => handleUpvote(e, post.id)}
+                        disabled={pendingReact.has(`up-${post.id}`)}
+                        className={`action-btn-upvote disabled:opacity-60 ${post.has_upvoted ? 'active' : 'bg-slate-soft text-secondary/60'}`}
                       >
-                        <ThumbsUp size={14} className={post.has_upvoted ? 'fill-accent' : ''} />
+                        {pendingReact.has(`up-${post.id}`) ? <Loader size={14} className="animate-spin" /> : <ThumbsUp size={14} className={post.has_upvoted ? 'fill-accent' : ''} />}
                         <span>{post.upvotes_count} Dukungan</span>
                       </button>
 
@@ -408,11 +407,12 @@ export default function CommunityPage() {
                       </div>
 
                       <button
-                        onClick={(e) => handleBookmark(e, post.id, index)}
-                        className={`ml-auto p-2 rounded-full transition-colors ${post.has_bookmarked ? 'text-accent bg-accent-light' : 'text-secondary/40 hover:bg-slate-100'}`}
+                        onClick={(e) => handleBookmark(e, post.id)}
+                        disabled={pendingReact.has(`bm-${post.id}`)}
+                        className={`ml-auto p-2 rounded-full transition-colors disabled:opacity-60 ${post.has_bookmarked ? 'text-accent bg-accent-light' : 'text-secondary/40 hover:bg-slate-100'}`}
                         aria-label="Simpan diskusi"
                       >
-                        <Bookmark size={16} className={post.has_bookmarked ? 'fill-accent' : ''} />
+                        {pendingReact.has(`bm-${post.id}`) ? <Loader size={16} className="animate-spin" /> : <Bookmark size={16} className={post.has_bookmarked ? 'fill-accent' : ''} />}
                       </button>
                     </div>
                   </Link>
@@ -513,9 +513,9 @@ export default function CommunityPage() {
                 <button
                   type="submit"
                   disabled={formLoading}
-                  className="flex-1 py-4 bg-accent text-white text-sm font-black rounded-2xl hover:bg-accent-dark transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 py-4 bg-accent text-white text-sm font-black rounded-2xl hover:bg-accent-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
                 >
-                  {formLoading ? <Loader className="animate-spin" size={16} /> : 'Kirim Diskusi'}
+                  {formLoading && <Loader className="animate-spin" size={16} />} {formLoading ? 'Mengirim...' : 'Kirim Diskusi'}
                 </button>
               </div>
             </form>

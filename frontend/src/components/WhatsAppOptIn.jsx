@@ -17,6 +17,7 @@ export default function WhatsAppOptIn() {
   }, [])
 
   const save = async (optIn) => {
+    if (busy) return
     setBusy(true); setMsg('')
     try { const r = await setWhatsAppOptIn({ opt_in: optIn, phone }); setState(r.data); setMsg(optIn ? 'Notifikasi WhatsApp aktif.' : 'Notifikasi WhatsApp dimatikan.') }
     catch (e) { setMsg(e?.response?.data?.detail || 'Gagal menyimpan.') }
@@ -35,11 +36,10 @@ export default function WhatsAppOptIn() {
         <input id="wa-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0812xxxxxxx"
           className="flex-1 min-w-[180px] px-3 py-2 border border-slate-200 rounded-xl font-bold text-secondary" />
         {state.opt_in ? (
-          <button type="button" disabled={busy} onClick={() => save(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-bold">Matikan</button>
+          <button type="button" disabled={busy} onClick={() => save(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-bold flex items-center gap-2 disabled:opacity-60">{busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />} Matikan</button>
         ) : (
-          <button type="button" disabled={busy} onClick={() => save(true)} className="btn-primary px-4 py-2 text-sm">Saya setuju, aktifkan</button>
+          <button type="button" disabled={busy} onClick={() => save(true)} className="btn-primary px-4 py-2 text-sm">{busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />} Saya setuju, aktifkan</button>
         )}
-        {busy && <Loader2 size={16} className="animate-spin self-center" />}
       </div>
       <p className="text-xs font-bold mt-2 text-secondary/70" aria-live="polite">{state.opt_in ? `Aktif untuk ${state.phone}. ` : ''}{msg}</p>
     </section>

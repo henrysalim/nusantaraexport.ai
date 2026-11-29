@@ -16,7 +16,7 @@ export default function HSCodeOptimizer() {
   const [aiMetadata, setAiMetadata] = useState(null)
 
   const handleClassify = async () => {
-    if (!product) return
+    if (!product.trim() || loading) return
     setLoading(true)
     setResult(null)
     setError('')
@@ -55,7 +55,7 @@ export default function HSCodeOptimizer() {
           onChange={(e) => setProduct(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleClassify()}
         />
-        <button onClick={handleClassify} disabled={loading} className="btn-primary px-6">
+        <button onClick={handleClassify} disabled={loading || !product.trim()} className="btn-primary px-6" aria-label="Cari HS Code">
           {loading ? <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg> : <Search size={20} />}
         </button>
       </div>
