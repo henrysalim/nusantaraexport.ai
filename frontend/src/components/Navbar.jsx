@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { User, LogIn, LogOut, Crown } from "lucide-react";
+import { User, LogIn, LogOut, Crown, Loader } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useSubscription, TIERS } from "../context/SubscriptionContext";
 
@@ -26,6 +26,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const { user, isAuthenticated, loading, logout } = useAuth();
   const { tier } = useSubscription();
   const location = useLocation();
@@ -62,9 +63,15 @@ export default function Navbar() {
   }, [dropdownOpen]);
 
   const handleLogout = async () => {
-    setMenuOpen(false);
-    setDropdownOpen(false);
-    await logout();
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+      setMenuOpen(false);
+      setDropdownOpen(false);
+    }
   };
 
   return (
@@ -187,9 +194,10 @@ export default function Navbar() {
                     <hr className="border-slate-100 my-1" />
                     <button
                       onClick={handleLogout}
-                      className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-red-500 hover:bg-red-50 transition-colors text-left"
+                      disabled={loggingOut}
+                      className="w-full flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-red-500 hover:bg-red-50 transition-colors text-left disabled:opacity-60"
                     >
-                      <LogOut size={16} /> Keluar
+                      {loggingOut ? <Loader size={16} className="animate-spin" /> : <LogOut size={16} />} {loggingOut ? 'Keluar...' : 'Keluar'}
                     </button>
                   </div>
                 )}
@@ -262,10 +270,11 @@ export default function Navbar() {
                   </Link>
                   <button
                     onClick={handleLogout}
-                    className="flex items-center gap-2 text-lg font-bold text-red-500 hover:text-red-600"
+                    disabled={loggingOut}
+                    className="flex items-center gap-2 text-lg font-bold text-red-500 hover:text-red-600 disabled:opacity-60"
                     role="menuitem"
                   >
-                    <LogOut size={18} /> Keluar
+                    {loggingOut ? <Loader size={18} className="animate-spin" /> : <LogOut size={18} />} {loggingOut ? 'Keluar...' : 'Keluar'}
                   </button>
                 </div>
               ) : loading ? (

@@ -176,6 +176,16 @@ export default function DemoPage() {
   const requestedIdx = chain.findIndex((t) => t.key === activeTab)
   const effectiveTab = requestedIdx === -1 || requestedIdx <= unlockedUpTo ? activeTab : chain[unlockedUpTo].key
 
+  // Banner "Langkah berikutnya" terkunci sampai langkah pada tab ini selesai (hasil tersimpan di perjalanan)
+  const currentIdx = chain.findIndex((t) => t.key === effectiveTab)
+  const bannerLocked = gated && ready && journey.steps !== null && currentIdx !== -1 && !doneFlags[currentIdx]
+  // Selama terkunci, cek progres tiap 8 dtk (hanya saat tab browser terlihat) agar banner terbuka begitu langkah selesai
+  useEffect(() => {
+    if (!bannerLocked) return
+    const id = setInterval(() => { if (!document.hidden) refreshJourney.current?.() }, 8000)
+    return () => clearInterval(id)
+  }, [bannerLocked])
+
   // Tandai langkah tanpa data Journey sebagai selesai setelah dibuka
   if (ready && chain.some((t) => t.key === effectiveTab) && !STEP_DONE_RULE[effectiveTab] && !visited.includes(effectiveTab)) {
     setVisitedState({ key: storageKey, items: [...visited, effectiveTab] })
@@ -379,7 +389,7 @@ export default function DemoPage() {
           {!ready ? <PageLoader fullPage={false} className="py-24" /> : renderContent()}
           {ready && (!gated || journey.steps === null
             ? <NextStepBanner refreshKey={effectiveTab} />
-            : journey.nba && <NextStepBanner action={journey.nba} />)}
+            : journey.nba && <NextStepBanner action={journey.nba} disabled={bannerLocked} disabledReason="Selesaikan langkah ini dulu agar bisa lanjut." />)}
         </div>
       </main>
     </div>

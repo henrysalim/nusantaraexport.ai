@@ -39,6 +39,7 @@ export default function JourneyPage() {
   const [products, setProducts] = useState([])
   const [form, setForm] = useState({ product_name: '', destination: 'de', product_id: '' })
   const [busy, setBusy] = useState(false)
+  const [updating, setUpdating] = useState(false) // konfirmasi langkah / hubungkan produk
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
@@ -55,8 +56,15 @@ export default function JourneyPage() {
     } catch (err) { setError(err?.response?.data?.detail || 'Gagal membuat perjalanan.') }
     finally { setBusy(false) }
   }
-  const confirm = async (j, key) => { await updateJourneyStep(j.id, key, { status: 'selesai' }); load() }
-  const linkProduct = async (j, pid) => { await updateJourney(j.id, { product_id: pid }); load() }
+  const runUpdate = async (fn, failMsg) => {
+    if (updating) return
+    setUpdating(true); setError('')
+    try { await fn(); await load() }
+    catch (err) { setError(err?.response?.data?.detail || failMsg) }
+    finally { setUpdating(false) }
+  }
+  const confirm = (j, key) => runUpdate(() => updateJourneyStep(j.id, key, { status: 'selesai' }), 'Gagal memperbarui langkah.')
+  const linkProduct = (j, pid) => runUpdate(() => updateJourney(j.id, { product_id: pid }), 'Gagal menghubungkan produk.')
 
   if (user?.role === 'buyer') {
     return <main className="pt-28 px-4 text-center text-secondary">Perjalanan ekspor untuk penjual. Buyer: lihat <Link to="/katalog" className="underline">katalog</Link> & <Link to="/rfq" className="underline">RFQ</Link>.</main>
@@ -107,7 +115,7 @@ export default function JourneyPage() {
                 <p className="text-2xl font-black mb-1">{nba.title}</p>
                 <p className="text-sm text-white/80 mb-4">{nba.reason}{nba.estimated_minutes ? ` · ±${nba.estimated_minutes} menit` : ''}</p>
                 {MANUAL[nba.step_key] ? (
-                  <button type="button" onClick={() => confirm(j, nba.step_key)} className="px-6 py-4 rounded-xl bg-accent font-black text-lg">{MANUAL[nba.step_key]}</button>
+                  <button type="button" onClick={() => confirm(j, nba.step_key)} disabled={updating} className="px-6 py-4 rounded-xl bg-accent font-black text-lg inline-flex items-center gap-2 disabled:opacity-60">{updating && <Loader size={20} className="animate-spin" aria-hidden="true" />}{MANUAL[nba.step_key]}</button>
                 ) : (
                   <Link to={nba.link} className="inline-block px-6 py-4 rounded-xl bg-accent font-black text-lg">Mulai: {nba.title} →</Link>
                 )}
@@ -116,7 +124,7 @@ export default function JourneyPage() {
 
             {!j.product_id && products.length > 0 && (
               <label className="block text-xs font-bold text-secondary mb-4">Hubungkan dengan produk di Marketplace (untuk badge & pembeli)
-                <select onChange={(e) => e.target.value && linkProduct(j, e.target.value)} defaultValue="" className={`${input} mt-1`}>
+                <select onChange={(e) => e.target.value && linkProduct(j, e.target.value)} defaultValue="" disabled={updating} className={`${input} mt-1 disabled:opacity-60 disabled:cursor-not-allowed`}>
                   <option value="">Pilih produk…</option>
                   {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>

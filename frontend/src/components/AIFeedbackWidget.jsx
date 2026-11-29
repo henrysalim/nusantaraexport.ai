@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ThumbsUp, ThumbsDown, Flag } from 'lucide-react'
+import { ThumbsUp, ThumbsDown, Flag, Loader } from 'lucide-react'
 import { API_BASE_URL } from '../config'
 
 /**
@@ -95,7 +95,8 @@ export default function AIFeedbackWidget({ inferenceId = '', compact = false }) 
               border: '1px solid #a7f3d0',
               borderRadius: 8,
               padding: compact ? '2px 6px' : '4px 10px',
-              cursor: 'pointer',
+              cursor: (submitting || !inferenceId) ? 'not-allowed' : 'pointer',
+              opacity: (submitting || !inferenceId) ? 0.6 : 1,
               display: 'flex',
               alignItems: 'center',
               gap: 4,
@@ -107,7 +108,7 @@ export default function AIFeedbackWidget({ inferenceId = '', compact = false }) 
             onMouseEnter={e => e.currentTarget.style.background = '#d1fae5'}
             onMouseLeave={e => e.currentTarget.style.background = '#ecfdf5'}
           >
-            <ThumbsUp size={12} />
+            {submitting ? <Loader size={12} className="animate-spin" aria-hidden="true" /> : <ThumbsUp size={12} />}
             {!compact && 'Ya, Akurat'}
           </button>
 
@@ -120,7 +121,8 @@ export default function AIFeedbackWidget({ inferenceId = '', compact = false }) 
               border: '1px solid #fecaca',
               borderRadius: 8,
               padding: compact ? '2px 6px' : '4px 10px',
-              cursor: 'pointer',
+              cursor: (submitting || !inferenceId) ? 'not-allowed' : 'pointer',
+              opacity: (submitting || !inferenceId) ? 0.6 : 1,
               display: 'flex',
               alignItems: 'center',
               gap: 4,
@@ -189,9 +191,15 @@ export default function AIFeedbackWidget({ inferenceId = '', compact = false }) 
                 borderRadius: 8,
                 fontSize: 11,
                 fontWeight: 700,
-                cursor: 'pointer',
+                cursor: submitting ? 'not-allowed' : 'pointer',
+                opacity: submitting ? 0.6 : 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
               }}
             >
+              {submitting && <Loader size={12} className="animate-spin" aria-hidden="true" />}
               {submitting ? 'Mengirim...' : 'Kirim Laporan'}
             </button>
             <button

@@ -76,6 +76,19 @@
         outline: none;
         font-family: inherit;
       }
+      [role="button"],
+      .btn-primary {
+        cursor: pointer;
+      }
+      /* Tombol nonaktif / sedang memproses: tidak ada efek hover & cursor jelas */
+      button:disabled,
+      [aria-disabled="true"] {
+        cursor: not-allowed;
+        transform: none !important;
+      }
+      button:disabled:hover {
+        transform: none !important;
+      }
       .font-display {
         font-family: "Google Sans", sans-serif;
       }
@@ -109,6 +122,14 @@
       .btn-primary:hover {
         background-color: #a51731;
         transform: translateY(-2px);
+      }
+      .btn-primary:disabled,
+      .btn-primary:disabled:hover,
+      .btn-primary[aria-disabled="true"] {
+        background-color: #c41e3a;
+        transform: none;
+        cursor: not-allowed;
+        opacity: 0.6;
       }
 
       /* Accessibility: Font Resizing (Relative Scaling) */
