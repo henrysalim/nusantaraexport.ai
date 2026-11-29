@@ -17,7 +17,7 @@ export default function LoginPage() {
 
   // Redirect if already authenticated
   if (isAuthenticated) {
-    const from = location.state?.from || '/demo'
+    const from = location.state?.from || '/perjalanan'
     navigate(from, { replace: true })
     return null
   }
@@ -62,7 +62,7 @@ export default function LoginPage() {
       }
       
       setTimeout(() => {
-        const from = location.state?.from || '/demo'
+        const from = location.state?.from || '/perjalanan'
         navigate(from, { replace: true })
       }, 1000)
     } catch (err) {

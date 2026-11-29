@@ -103,6 +103,9 @@ def issue_badge(user_id: str, product: dict, destination: str, owned_documents: 
            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
         (payload["product_id"], user_id, payload["readiness_score"], payload["hs_code"], str(analysis["id"]),
          canonical(payload), digest, sign(digest), payload["issued_at"], payload["expires_at"]), fetch=True)
+    from app.services.journey_service import record_step
+    record_step(user_id, "badge", "selesai", result_ref=str(rows[0]["id"]),
+                result={"badge_id": str(rows[0]["id"])}, product_id=payload["product_id"])
     return {"issued": True, "badge_id": str(rows[0]["id"]), "payload": payload, "payload_hash": digest}
 
 

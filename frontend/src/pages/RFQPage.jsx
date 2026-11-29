@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Inbox, Loader2, Sparkles, Send, ShieldCheck, Users, Package } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import NextStepBanner from '../components/NextStepBanner'
 import {
   getMyRFQs, getRFQInbox, getRFQ, postRFQMessage, createRFQDraft, sendRFQDraft,
   getMyProducts, getBuyersForProduct, getProductsForBuyer, issueBadge,
@@ -211,6 +212,7 @@ export default function RFQPage() {
             {isBuyer ? <BuyerMatches /> : <SellerTools />}
           </section>
         </div>
+        {!isBuyer && <NextStepBanner refreshKey={list.length} />}
       </main>
     </div>
   )

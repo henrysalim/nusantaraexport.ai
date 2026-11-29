@@ -199,5 +199,10 @@ def classify_hs_code(req: HSCodeRequest, current_user: dict = Depends(get_curren
         data_sources=[ds or "hs_code_db.json"],
     )
     log_inference("hs_code", hs_metadata)
+    if result.get("hs_code") and not str(result["hs_code"]).startswith("0000"):
+        from app.services.journey_service import record_step
+        record_step(str(current_user.get("id")), "hs_code", "selesai", result_ref=result["hs_code"],
+                    result={"hs_code": result["hs_code"], "source": result.get("data_source")},
+                    product_name=req.product_name)
     return HSCodeResponse(**result, ai_metadata=hs_metadata, inference_id=hs_metadata.get("inference_id", ""))
 

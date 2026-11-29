@@ -468,6 +468,34 @@ def _rule_based_tools(task: str, product: Optional[str], destination: Optional[s
     return calls
 
 
+def _update_journey(user_id: Optional[str], tool_log: List[dict], product: Optional[str],
+                    destination: Optional[str]) -> Optional[dict]:
+    """Buat/perbarui Export Journey dari hasil tool, lalu kembalikan langkah berikutnya."""
+    if not user_id:
+        return None
+    try:
+        from app.services import journey_service as js
+        by = {t["name"]: t for t in tool_log}
+        prod = product or (by.get("classify_hs_code") or {}).get("args", {}).get("product_name") \
+            or (by.get("score_readiness") or {}).get("args", {}).get("commodity")
+        dest = destination or (by.get("score_readiness") or {}).get("args", {}).get("destination")
+        if prod and dest and not js._active_journey_ids(user_id, prod):
+            js.create_journey(user_id, prod, _dest_code(dest))
+        hs = (by.get("classify_hs_code") or {}).get("result") or {}
+        if hs.get("hs_code"):
+            js.record_step(user_id, "hs_code", "selesai", result_ref=hs["hs_code"],
+                           result={"hs_code": hs["hs_code"], "confidence": hs.get("confidence")}, product_name=prod)
+        rd = (by.get("score_readiness") or {}).get("result") or {}
+        if "document_score" in rd:
+            js.record_step(user_id, "kesiapan", "selesai" if rd["document_score"] >= js.READINESS_PASS else "berjalan",
+                           result={"score": rd["document_score"], "missing": (rd.get("missing") or [])[:8]},
+                           product_name=prod)
+        return js.next_action_for_user(user_id, prod)
+    except Exception as e:
+        logger.warning(f"Journey update dari agent gagal (non-kritis): {e}")
+        return None
+
+
 def run_agent(task: str, product: Optional[str] = None, destination: Optional[str] = None,
               quantity_kg: Optional[float] = None, owned_documents: Optional[List[str]] = None,
               user_id: Optional[str] = None) -> Iterator[dict]:
@@ -602,6 +630,7 @@ def run_agent(task: str, product: Optional[str] = None, destination: Optional[st
             draft["summary"] = draft_text[:1500]
 
     plan = _assemble_plan(draft, tool_log, mode)
+    next_action = _update_journey(user_id, tool_log, product, destination)
     elapsed = int((time.monotonic() - t0) * 1000)
     meta = build_ai_metadata(
         tier={"agent": "gemini_flash", "openai_fallback": "backup_llm"}.get(mode, "rule_based"),
@@ -611,4 +640,4 @@ def run_agent(task: str, product: Optional[str] = None, destination: Optional[st
         temperature=0.2,
     )
     log_inference("export_agent", meta)
-    yield _event("final", plan=plan.model_dump(), ai_metadata=meta)
+    yield _event("final", plan=plan.model_dump(), ai_metadata=meta, next_best_action=next_action)

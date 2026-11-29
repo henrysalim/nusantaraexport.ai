@@ -288,3 +288,17 @@ def submit_feedback(req: FeedbackRequest):
     except Exception as e:
         logger.warning(f"Feedback submit failed: {e}")
         return {"status": "ok", "message": "Feedback diterima (mode offline)."}
+
+
+@router.get("/eval")
+def get_eval_results():
+    """Hasil evaluasi AI terbaru (server/eval/results.json, dihasilkan oleh `python -m eval.run_eval`). PUBLIC."""
+    from pathlib import Path
+    import json as _json
+    p = Path(__file__).resolve().parents[2] / "eval" / "results.json"
+    if not p.exists():
+        return {"available": False, "message": "Evaluasi belum dijalankan."}
+    data = _json.loads(p.read_text(encoding="utf-8"))
+    for sec in data.get("sections", {}).values():
+        sec["failures_count"] = len(sec.get("failures", []))
+    return {"available": True, **data}

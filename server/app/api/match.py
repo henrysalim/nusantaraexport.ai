@@ -37,3 +37,17 @@ def my_products(user: dict = Depends(require_role("umkm", "admin"))):
     rows = execute_query("SELECT id, name, hs_code, category, price_usd FROM marketplace_products "
                          "WHERE user_id = %s ORDER BY created_at DESC", (str(user["id"]),), fetch=True) or []
     return [{**dict(r), "id": str(r["id"]), "price_usd": float(r["price_usd"])} for r in rows]
+
+
+@router.post("/notify-top-buyer")
+def notify_top_buyer(product_id: str, user: dict = Depends(require_role("umkm", "admin"))):
+    """Kirim WhatsApp (opt-in) bila buyer teratas punya skor ≥ MATCH_NOTIFY_MIN_SCORE (default 75)."""
+    import os
+    from app.services.notification_service import notify_top_buyer as _notify
+    data = buyers_for_product(product_id, 1, user)
+    if not data["matches"]:
+        return {"status": "skipped:no_match"}
+    top = data["matches"][0]
+    if top["score"] < float(os.getenv("MATCH_NOTIFY_MIN_SCORE", "75")):
+        return {"status": "skipped:score_below_threshold", "score": top["score"]}
+    return {"status": _notify(str(user["id"]), data["product"], top), "score": top["score"]}

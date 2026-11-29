@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Camera, Loader2, Tag, CheckCircle2, AlertTriangle, XCircle, Sparkles, Download, ImageOff, X } from 'lucide-react'
+import ListenButton from './ListenButton'
 import { analyzeProductPhoto, createPackagingConcept, downloadPackagingConceptPDF, conceptImageUrl } from '../services/api'
 
 const DESTINATIONS = [
@@ -220,7 +221,10 @@ export default function PhotoAnalyzer() {
             </div>
           </div>
           <div>
-            <h3 className="font-black text-secondary mb-2">Checklist kepatuhan</h3>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h3 className="font-black text-secondary">Checklist kepatuhan</h3>
+              <ListenButton text={concept.checklist.map((c) => `${c.item}: ${c.covered ? 'sudah ada' : 'belum ada'}`).join('\n')} />
+            </div>
             <ul className="space-y-1">
               {concept.checklist.map((c) => (
                 <li key={c.item} className="text-xs flex items-center gap-2">

@@ -62,4 +62,5 @@ def run_export_agent(request: Request, req: AgentRunRequest, stream: bool = Fals
             final = evt["data"]
         else:
             events.append(evt)
-    return {"plan": final["plan"], "ai_metadata": final["ai_metadata"], "events": events}
+    return {"plan": final["plan"], "ai_metadata": final["ai_metadata"],
+            "next_best_action": final.get("next_best_action"), "events": events}

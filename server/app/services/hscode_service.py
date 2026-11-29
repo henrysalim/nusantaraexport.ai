@@ -196,7 +196,7 @@ Respond ONLY with valid JSON."""
         if all(k in dynamic_record for k in required_keys):
             dynamic_record["reason"] = classification.get("reason", "Hasil klasifikasi dinamis AI.") if classification else "Klasifikasi otomatis AI."
             # Kode & tarif di sini DIBUAT oleh Gemini, bukan dari database resmi → wajib diberi label jujur.
-            dynamic_record["data_source"] = "Estimasi AI (Gemini) — belum terverifikasi, cek BTKI/INSW"
+            dynamic_record["data_source"] = "Estimasi AI (Gemini/OpenAI) — belum terverifikasi, cek BTKI/INSW"
             return dynamic_record
 
     # ── Step 4: True Hardcoded Fallback (in case API is completely offline/fails) ──

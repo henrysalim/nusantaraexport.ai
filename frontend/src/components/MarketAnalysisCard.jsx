@@ -4,6 +4,7 @@ import { analyzeMarketGap } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
 import AIThinkingPanel from './AIThinkingPanel'
 import { SkeletonMarket } from './SkeletonLoader'
+import MarketOpportunityV2 from './MarketOpportunityV2'
 
 export default function MarketAnalysisCard() {
   const [productName, setProductName] = useState('')
@@ -32,6 +33,8 @@ export default function MarketAnalysisCard() {
 
   return (
     <div className="flex flex-col gap-6" role="region" aria-label="Analisis peluang pasar ekspor">
+      <MarketOpportunityV2 />
+      <hr className="border-slate-200" />
       <div className="flex items-center gap-3 mb-2">
         <span className="w-8 h-8 bg-accent-light rounded-lg flex items-center justify-center text-accent" aria-hidden="true">
           <Globe size={18} />

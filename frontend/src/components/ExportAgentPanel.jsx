@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { Bot, Tag, BookOpen, Globe2, ClipboardCheck, Calculator, Package, CheckCircle2, XCircle, Loader2, AlertTriangle, ArrowRight, Square } from 'lucide-react'
 import { runExportAgentStream } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
+import ListenButton from './ListenButton'
+import NextStepBanner from './NextStepBanner'
 
 const TOOL_ICONS = {
   classify_hs_code: Tag,
@@ -164,7 +166,10 @@ export default function ExportAgentPanel({ onNavigate }) {
           )}
 
           <div className="p-5 bg-slate-soft rounded-2xl border border-slate-200">
-            <h3 className="text-lg font-black text-secondary mb-2">Rencana Ekspor</h3>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h3 className="text-lg font-black text-secondary">Rencana Ekspor</h3>
+              <ListenButton text={[plan.summary, ...(plan.steps || []).map((s) => `Langkah ${s.order}: ${s.title}. ${s.detail}`)].join('\n')} />
+            </div>
             <p className="text-sm text-secondary/80 whitespace-pre-line">{plan.summary}</p>
           </div>
 
@@ -251,6 +256,7 @@ export default function ExportAgentPanel({ onNavigate }) {
             </ul>
           )}
 
+          {result?.next_best_action && <NextStepBanner action={result.next_best_action} />}
           {meta && (
             <AIConfidenceBadge tier={meta.ai_tier} confidence={meta.confidence} modelUsed={meta.model_used}
               responseTimeMs={meta.response_time_ms} inferenceId={meta.inference_id} />

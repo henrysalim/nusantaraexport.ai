@@ -200,3 +200,31 @@ def market_data_opportunity(gap_score: float) -> str:
     elif gap_score > 40:
         return "Sedang"
     return "Rendah"
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Market Gap v2 — peringkat negara tujuan (Prompt 11)
+# ──────────────────────────────────────────────────────────────────────────────
+class OpportunityRequest(BaseModel):
+    hs_code: str
+    product_name: str = "produk"
+    hpp_idr_per_kg: Optional[float] = None
+    market_price_usd_per_kg: Optional[float] = None
+    tariff_pct: float = 0.0
+    countries: Optional[list] = None
+    top_n: int = 5
+    with_summary: bool = True
+
+
+@router.post("/opportunity")
+def market_opportunity(req: OpportunityRequest, current_user: dict = Depends(get_current_user)):
+    """Top-N negara tujuan dengan skor transparan, komponen, sumber & tahun per angka."""
+    from fastapi import HTTPException
+    from app.services import market_v2_service as mv
+    try:
+        result = mv.rank_countries(req.hs_code, req.product_name, req.hpp_idr_per_kg, req.market_price_usd_per_kg,
+                                   req.tariff_pct, req.countries, max(1, min(req.top_n, 12)))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    result["ai_summary"] = mv.ai_summary(result) if req.with_summary and result["top"] else None
+    return result

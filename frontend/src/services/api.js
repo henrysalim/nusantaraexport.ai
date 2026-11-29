@@ -271,6 +271,25 @@ export const getMyProducts = () => api.get('/api/match/my-products');
 export const getBuyersForProduct = (productId) => api.get('/api/match/buyers-for-product', { params: { product_id: productId } });
 export const getProductsForBuyer = () => api.get('/api/match/products-for-buyer');
 
+// --- Pembayaran langganan (Midtrans sandbox) & notifikasi WhatsApp ---
+export const getPaymentConfig = () => api.get('/api/subscription/payment-config');
+export const createCheckout = (tier) => api.post('/api/subscription/checkout', { tier });
+export const getOrderStatus = (orderId) => api.get(`/api/subscription/order/${orderId}`);
+export const getWhatsAppOptIn = () => api.get('/api/notifications/whatsapp');
+export const setWhatsAppOptIn = (body) => api.put('/api/notifications/whatsapp', body);
+
+export const getMarketOpportunity = (body) => api.post('/api/market/opportunity', body, { timeout: 120000 });
+
+// --- Export Journey ---
+export const createJourney = (body) => api.post('/api/journey', body);
+export const getMyJourneys = () => api.get('/api/journey/mine');
+export const getJourney = (id) => api.get(`/api/journey/${id}`);
+export const updateJourney = (id, body) => api.patch(`/api/journey/${id}`, body);
+export const updateJourneyStep = (id, stepKey, body) => api.patch(`/api/journey/${id}/steps/${stepKey}`, body);
+export const getNextAction = (productName) => api.get('/api/journey/next-action', { params: productName ? { product_name: productName } : {} });
+
+export const getEvalResults = () => api.get('/api/ai/transparency/eval');
+
 // --- Export Agent (Server-Sent Events) ---
 // axios tidak mendukung streaming di browser, jadi endpoint SSE memakai fetch,
 // dengan token & refresh yang sama seperti interceptor di atas.

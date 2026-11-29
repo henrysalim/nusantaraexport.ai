@@ -20,6 +20,8 @@ import PricingPage from "./pages/PricingPage";
 import CatalogPage, { CatalogDetailPage } from "./pages/CatalogPage";
 import RFQPage from "./pages/RFQPage";
 import VerifyBadgePage from "./pages/VerifyBadgePage";
+import JourneyPage from "./pages/JourneyPage";
+import AITransparencyPage from "./pages/AITransparencyPage";
 
 function AppContent() {
   const location = useLocation();
@@ -59,8 +61,14 @@ function AppContent() {
           <Route path="/kemitraan" element={<PartnershipPage />} />
           <Route path="/langganan" element={<PricingPage />} />
           <Route path="/katalog" element={<CatalogPage />} />
+          <Route path="/transparansi-ai" element={<AITransparencyPage />} />
           <Route path="/katalog/:id" element={<CatalogDetailPage />} />
           <Route path="/verifikasi/:id" element={<VerifyBadgePage />} />
+          <Route path="/perjalanan" element={
+            <ProtectedRoute>
+              <JourneyPage />
+            </ProtectedRoute>
+          } />
           <Route path="/rfq" element={
             <ProtectedRoute>
               <RFQPage />

@@ -20,7 +20,8 @@ import PhotoAnalyzer from '../components/PhotoAnalyzer'
 import ProtectedFeature from '../components/ProtectedFeature'
 import UpgradeModal from '../components/UpgradeModal'
 import { useSubscription, TIERS, TOKEN_QUOTA } from '../context/SubscriptionContext'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import NextStepBanner from '../components/NextStepBanner'
 
 // ── Definisi Tab dengan featureKey ────────────────────────────────────────────
 const TABS = [
@@ -74,9 +75,17 @@ function TokenMeter({ tokensUsed, tokenQuota, tier }) {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function DemoPage() {
-  const [activeTab, setActiveTab]       = useState('agent')
+  const [searchParams] = useSearchParams()
+  const [activeTab, setActiveTab]       = useState(() => TABS.some((t) => t.key === searchParams.get('tab')) ? searchParams.get('tab') : 'agent')
   const [upgradeModal, setUpgradeModal] = useState(null) // { featureKey, featureLabel }
   const { tier, canAccess, tokensUsed, tokenQuota } = useSubscription()
+  // Deep link dari "Langkah berikutnya" (mis. /demo?tab=photo) saat sudah di halaman ini
+  const tabParam = searchParams.get('tab')
+  const [prevTabParam, setPrevTabParam] = useState(tabParam)
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam)
+    if (tabParam && TABS.some((t) => t.key === tabParam)) setActiveTab(tabParam)
+  }
 
   const handleTabClick = (tab) => {
     if (!canAccess(tab.featureKey)) {
@@ -285,6 +294,7 @@ export default function DemoPage() {
           key={activeTab}
         >
           {renderContent()}
+          <NextStepBanner refreshKey={activeTab} />
         </div>
       </main>
 

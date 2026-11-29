@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ExternalLink, Shield, Database, Cpu, AlertTriangle, Eye, BarChart3, CheckCircle, XCircle } from 'lucide-react'
 import { API_BASE_URL } from '../config'
+import EvalResultsCard from '../components/EvalResultsCard'
 
 const CRITERIA = [
   { icon: '📥', label: 'Input Model' },
@@ -111,6 +112,7 @@ export default function AITransparencyPage() {
             </div>
           </div>
 
+          <EvalResultsCard />
           {/* Coverage badges */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {CRITERIA.map((c, i) => (

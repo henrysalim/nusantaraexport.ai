@@ -156,6 +156,10 @@ def calculate_readiness(req: ReadinessRequest, current_user: dict = Depends(get_
     )
     log_inference("readiness", readiness_metadata)
 
+    from app.services.journey_service import record_step, READINESS_PASS
+    record_step(str(current_user.get("id")), "kesiapan", "selesai" if overall >= READINESS_PASS else "berjalan",
+                result={"score": overall, "missing": [i["doc"] for i in doc_items if i["status"] == "fail"][:8]},
+                product_name=commodity)
     return ReadinessResponse(
         product=commodity,
         destination=dest_name,

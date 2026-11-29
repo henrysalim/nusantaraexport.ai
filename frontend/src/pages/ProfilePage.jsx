@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import WhatsAppOptIn from '../components/WhatsAppOptIn'
 import { useNavigate } from 'react-router-dom'
 import { User, Save, CheckCircle2, Loader, AlertCircle, Crown, Zap, Star, Sparkles, ExternalLink } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -268,6 +269,7 @@ export default function ProfilePage() {
             </div>
           )}
         </div>
+        <WhatsAppOptIn />
       </div>
     </div>
   )

@@ -196,8 +196,17 @@ def analyze_product(images: List[dict], description: str, destination: str, user
         "needs_concept": (not images) or critical > 0 or bool(missing),
         "mode": mode, "ai_metadata": meta,
     }
+    from app.services.journey_service import next_action_for_user, record_step
+    if result["hs"]["code"]:
+        record_step(user_id, "hs_code", "selesai", result_ref=result["analysis_id"],
+                    result={"hs_code": result["hs"]["code"], "confidence": result["hs"]["confidence"],
+                            "needs_human_review": result["hs"]["needs_human_review"]}, product_name=product)
+    record_step(user_id, "kemasan_label", "selesai" if critical == 0 and images else "berjalan",
+                result_ref=result["analysis_id"], result={"score": score, "critical_findings": critical,
+                                                          "missing": missing[:6]}, product_name=product)
     _save("analysis", result["analysis_id"], user_id, result, product, dest,
           result["hs"]["code"], conf, result["hs"]["needs_human_review"], critical, score)
+    result["next_best_action"] = next_action_for_user(user_id, product)
     return result
 
 
@@ -339,7 +348,14 @@ def _generate_one(prompt: str, concept_id: str, idx: int) -> Optional[str]:
                     f.write(base64.b64decode(inline["data"]))
                 return name
     except Exception as e:
-        logger.warning(f"Image generation failed ({_image_model()}): {e}")
+        logger.warning(f"Image generation failed ({_image_model()}): {type(e).__name__}; mencoba OpenAI")
+    from app.services import openai_fallback
+    png = openai_fallback.generate_image(prompt)
+    if png:
+        name = f"{concept_id}_{idx}.png"
+        with open(os.path.join(concept_dir(), name), "wb") as f:
+            f.write(png)
+        return name
     return None
 
 
@@ -348,7 +364,8 @@ def generate_mockups(spec: PackagingSpec, n: int, brand: str = "") -> tuple:
     concept_id = str(uuid.uuid4())
     n = max(1, min(3, n))
     prompts = [build_image_prompt(spec, _VIEWS[i], brand) for i in range(n)]
-    if not _key():
+    from app.services import openai_fallback
+    if not _key() and not openai_fallback.available():
         return concept_id, [], prompts
     with ThreadPoolExecutor(max_workers=n) as pool:
         files = list(pool.map(lambda a: _generate_one(a[1], concept_id, a[0]), enumerate(prompts)))

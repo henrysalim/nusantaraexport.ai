@@ -9,7 +9,7 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.rate_limit import limiter
 from app.api import rag, market, umkm, docs, chat, simulator, compliance, auth, community
-from app.api import marketplace, webhook_fonnte, ai_transparency, subscription, agent, vision, rfq, badges, match
+from app.api import marketplace, webhook_fonnte, ai_transparency, subscription, agent, vision, rfq, badges, match, notifications, journey
 from app.services.vector_store import bootstrap_regulations
 import os
 import logging
@@ -187,6 +187,8 @@ app.include_router(rfq.router, prefix="/api/rfq", tags=["RFQ"])
 app.include_router(badges.router, prefix="/api/badges", tags=["Verified Badge"])
 app.include_router(badges.catalog_router, prefix="/api/catalog", tags=["Catalog"])
 app.include_router(match.router, prefix="/api/match", tags=["Matchmaking"])
+app.include_router(notifications.router, prefix="/api/notifications", tags=["Notifications"])
+app.include_router(journey.router, prefix="/api/journey", tags=["Export Journey"])
 
 
 if __name__ == "__main__":

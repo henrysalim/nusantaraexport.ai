@@ -57,7 +57,11 @@ def complete(prompt: str, system: str = "", json_mode: bool = False, max_tokens:
 
     body = {"model": model, "messages": messages, "max_completion_tokens": max_tokens}
     # Model reasoning (gpt-5*, o*) hanya menerima temperature default
-    if not (model.startswith("gpt-5") or model.startswith("o")):
+    if model.startswith("gpt-5") or model.startswith("o"):
+        # Model reasoning: tanpa ini token habis untuk "berpikir" dan jawaban kosong
+        body["reasoning_effort"] = os.getenv("OPENAI_REASONING_EFFORT", "minimal")
+        body["max_completion_tokens"] = max_tokens + 1000
+    else:
         body["temperature"] = temperature
     if json_mode:
         body["response_format"] = {"type": "json_object"}
@@ -73,6 +77,26 @@ def complete(prompt: str, system: str = "", json_mode: bool = False, max_tokens:
         return text or None
     except Exception as e:
         logger.warning(f"OpenAI fallback failed: {type(e).__name__}")
+        return None
+
+
+def generate_image(prompt: str) -> Optional[bytes]:
+    """Fallback gambar (mockup kemasan) via OPENAI_IMAGE_MODEL (default gpt-image-1-mini). PNG bytes atau None."""
+    if not available():
+        return None
+    import base64
+    try:
+        resp = requests.post("https://api.openai.com/v1/images/generations",
+                             headers={"Authorization": f"Bearer {_key()}"}, timeout=120,
+                             json={"model": os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-1-mini"), "prompt": prompt,
+                                   "size": "1024x1024", "n": 1, "quality": os.getenv("OPENAI_IMAGE_QUALITY", "low")})
+        if resp.status_code >= 400:
+            logger.warning(f"OpenAI image HTTP {resp.status_code}: {resp.text[:200]}")
+            return None
+        b64 = resp.json()["data"][0].get("b64_json")
+        return base64.b64decode(b64) if b64 else None
+    except Exception as e:
+        logger.warning(f"OpenAI image failed: {type(e).__name__}")
         return None
 
 

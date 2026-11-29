@@ -13,7 +13,7 @@ PATCH /api/rfq/{id}/status             (pihak terkait) ubah status
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.middleware import get_current_user, require_role
@@ -60,11 +60,14 @@ def _load(rfq_id: str, user: dict) -> dict:
 
 
 @router.post("", status_code=201)
-def create_rfq(req: RFQCreate, user: dict = Depends(require_role("buyer"))):
+def create_rfq(req: RFQCreate, background_tasks: BackgroundTasks, user: dict = Depends(require_role("buyer"))):
     product = svc.get_product(req.product_id)
     if not product or product.get("status") != "active":
         raise HTTPException(status_code=404, detail="Produk tidak ditemukan.")
-    return svc.create_rfq(str(user["id"]), req.model_dump())
+    rfq = svc.create_rfq(str(user["id"]), req.model_dump())
+    from app.services.notification_service import notify_new_rfq
+    background_tasks.add_task(notify_new_rfq, rfq)  # WhatsApp ke UMKM (hanya bila opt-in)
+    return rfq
 
 
 @router.get("/mine")
