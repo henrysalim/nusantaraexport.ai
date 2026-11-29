@@ -9,6 +9,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import gsap from 'gsap';
 import './community.css';
+import PageLoader from '../components/PageLoader'
 
 export default function CommunityPage() {
   const { isAuthenticated, user } = useAuth();
@@ -324,10 +325,7 @@ export default function CommunityPage() {
 
             {/* Loading Indicator */}
             {loading ? (
-              <div className="flex flex-col items-center justify-center py-20">
-                <Loader className="animate-spin text-accent mb-4" size={40} />
-                <span className="text-secondary/50 font-bold">Memuat postingan forum...</span>
-              </div>
+              <PageLoader fullPage={false} className="py-20" />
             ) : posts.length === 0 ? (
               <div className="glass-panel p-12 rounded-3xl text-center">
                 <MessageSquare className="mx-auto text-secondary/20 mb-4" size={48} />

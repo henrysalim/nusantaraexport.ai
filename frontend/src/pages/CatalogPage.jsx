@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ShieldCheck, Search, Loader2, ArrowLeft, Send } from 'lucide-react'
 import { getCatalog, getCatalogItem, createRFQ } from '../services/api'
 import { useAuth } from '../context/AuthContext'
+import PageLoader from '../components/PageLoader'
 
 const CATEGORIES = ['', 'Coffee', 'Spices', 'Handicraft']
 
@@ -63,7 +64,7 @@ export default function CatalogPage() {
           </div>
         </div>
 
-        {loading ? <Loader2 className="animate-spin mx-auto text-secondary/40" /> : (
+        {loading ? <PageLoader fullPage={false} className="py-16" /> : (
           <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {items.map((p) => (
               <li key={p.id} className="bg-white danantara-card rounded-2xl p-5 flex flex-col">
@@ -110,7 +111,7 @@ export function CatalogDetailPage() {
   }
 
   if (p === false) return <main className="pt-28 text-center text-secondary">Product not found.</main>
-  if (!p) return <main className="pt-28"><Loader2 className="animate-spin mx-auto text-secondary/40" /></main>
+  if (!p) return <PageLoader />
   const f = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const input = 'w-full px-3 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary'
 

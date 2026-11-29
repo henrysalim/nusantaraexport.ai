@@ -26,7 +26,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, loading, logout } = useAuth();
   const { tier } = useSubscription();
   const location = useLocation();
 
@@ -74,16 +74,13 @@ export default function Navbar() {
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-white shadow-md py-3`}
     >
       <div className="max-w-6xl mx-auto flex items-center justify-between px-4 sm:px-6">
-        <Link to="/" className="flex items-center gap-2 sm:gap-3" aria-label="NusantaraExport.AI - Halaman Utama">
+        <Link to="/" className="flex items-center shrink-0" aria-label="NusantaraExport.AI - Halaman Utama">
           <div className="w-14 h-14 sm:w-20 sm:h-20 flex items-center justify-center text-white shrink-0" aria-hidden="true">
             <img src="logo.png" alt="NusantaraExport.AI Logo" className="w-full h-full object-contain" />
           </div>
-          <span className="font-display font-black text-lg sm:text-xl text-secondary tracking-tight">
-            Nusantara<span className="text-accent">Export</span>.AI
-          </span>
         </Link>
 
-        <div className="hidden lg:flex items-center gap-6">
+        <div className="hidden xl:flex items-center gap-6">
           <ul className="flex items-center gap-1" role="list">
             {navLinks.map((l) => {
               if (l.dropdownItems) {
@@ -197,6 +194,8 @@ export default function Navbar() {
                   </div>
                 )}
               </div>
+            ) : loading ? (
+              <div className="w-28 h-10 rounded-xl bg-slate-100 animate-pulse shrink-0" role="status" aria-label="Memeriksa sesi" />
             ) : (
               <Link to="/login" className="flex items-center gap-2 px-5 py-2.5 text-sm font-black text-secondary border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all shrink-0">
                 <LogIn size={16} className="text-accent" /> Masuk
@@ -209,7 +208,7 @@ export default function Navbar() {
         </div>
 
         <button
-          className="lg:hidden p-2 text-secondary"
+          className="xl:hidden p-2 text-secondary"
           onClick={() => setMenuOpen((o) => !o)}
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"
@@ -226,7 +225,7 @@ export default function Navbar() {
       </div>
 
       {menuOpen && (
-        <div id="mobile-menu" className="lg:hidden bg-white border-t border-slate-100 shadow-xl py-6 px-6 max-h-[calc(100vh-80px)] overflow-y-auto" role="menu">
+        <div id="mobile-menu" className="xl:hidden bg-white border-t border-slate-100 shadow-xl py-6 px-6 max-h-[calc(100vh-80px)] overflow-y-auto" role="menu">
           <ul className="flex flex-col gap-4">
             {navLinks.map((l) => (
               <li key={l.href} role="none" className="flex flex-col gap-2">
@@ -269,6 +268,8 @@ export default function Navbar() {
                     <LogOut size={18} /> Keluar
                   </button>
                 </div>
+              ) : loading ? (
+                <div className="w-full h-14 rounded-2xl bg-slate-100 animate-pulse" role="status" aria-label="Memeriksa sesi" />
               ) : (
                 <Link to="/login" onClick={() => setMenuOpen(false)} className="flex items-center justify-center gap-2 w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl font-black text-secondary" role="menuitem">
                   <LogIn size={18} className="text-accent" /> Masuk

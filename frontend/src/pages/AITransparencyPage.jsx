@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { ExternalLink, Shield, Database, Cpu, AlertTriangle, Eye, BarChart3, CheckCircle, XCircle } from 'lucide-react'
 import { API_BASE_URL } from '../config'
 import EvalResultsCard from '../components/EvalResultsCard'
+import PageLoader from '../components/PageLoader'
 
 const CRITERIA = [
   { icon: '📥', label: 'Input Model' },
@@ -130,9 +131,7 @@ export default function AITransparencyPage() {
         </div>
 
         {loading && (
-          <div style={{ textAlign: 'center', color: '#94a3b8', padding: 60, fontSize: 14 }}>
-            Memuat data transparansi AI...
-          </div>
+          <PageLoader fullPage={false} className="py-16" />
         )}
 
         {!loading && (
