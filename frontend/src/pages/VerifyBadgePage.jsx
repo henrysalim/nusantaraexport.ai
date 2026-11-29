@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ShieldCheck, ShieldAlert, ShieldX, Loader2 } from 'lucide-react'
 import { verifyBadge, badgeQrUrl } from '../services/api'
+import PageLoader from '../components/PageLoader'
 
 const STATUS = {
   valid: { Icon: ShieldCheck, cls: 'bg-green-50 border-green-300 text-green-800', title: 'Badge VALID', desc: 'Data badge utuh dan ditandatangani NusantaraExport.AI.' },
@@ -20,7 +21,7 @@ export default function VerifyBadgePage() {
     verifyBadge(id).then((r) => setData(r.data)).catch(() => setData({ status: 'tidak_ditemukan' }))
   }, [id])
 
-  if (!data) return <main className="pt-28"><Loader2 className="animate-spin mx-auto text-secondary/40" /></main>
+  if (!data) return <PageLoader />
   const st = STATUS[data.status] || STATUS.tidak_ditemukan
   const fmt = (d) => (d ? new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-')
 

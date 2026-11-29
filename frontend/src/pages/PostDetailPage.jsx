@@ -7,6 +7,7 @@ import {
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import './community.css';
+import PageLoader from '../components/PageLoader'
 
 export default function PostDetailPage() {
   const { postId } = useParams();
@@ -238,10 +239,7 @@ export default function PostDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-soft">
-        <Loader className="animate-spin text-accent mb-4" size={40} />
-        <span className="text-secondary/50 font-bold">Memuat detail diskusi...</span>
-      </div>
+      <PageLoader />
     );
   }
 

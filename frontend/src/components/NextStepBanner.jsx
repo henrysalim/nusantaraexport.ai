@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Lock, Route } from 'lucide-react'
 import { getNextAction } from '../services/api'
@@ -14,11 +14,12 @@ import { getNextAction } from '../services/api'
  */
 export default function NextStepBanner({ action, refreshKey, productName }) {
   const [fetched, setFetched] = useState(null)
-  const load = useCallback(() => {
+  useEffect(() => {
     if (action) return
-    getNextAction(productName).then((r) => setFetched(r.data)).catch(() => setFetched(null))
-  }, [action, productName])
-  useEffect(() => { load() }, [load, refreshKey])
+    let alive = true // abaikan respons usang bila props berubah / komponen dilepas
+    getNextAction(productName).then((r) => alive && setFetched(r.data)).catch(() => alive && setFetched(null))
+    return () => { alive = false }
+  }, [action, productName, refreshKey])
 
   const a = action || fetched
   if (!a) return null

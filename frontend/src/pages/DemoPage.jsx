@@ -3,8 +3,8 @@
  * Setiap fitur di-wrap dengan ProtectedFeature sesuai tier yang dibutuhkan.
  * Chatbot tab menggunakan token tracking dari SubscriptionContext.
  */
-import { useState } from 'react'
-import { Bot, ScanLine, Mic, FileText, Camera, TrendingUp, Tag, ClipboardCheck, Bell, Handshake, CalendarDays, AlertOctagon, Lock, Zap, Crown, Star } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Bot, ScanLine, Mic, FileText, Camera, TrendingUp, Tag, ClipboardCheck, Bell, Handshake, CalendarDays, AlertOctagon, Zap, Crown, Star } from 'lucide-react'
 import VoiceDemoSection from '../components/VoiceDemoSection'
 import DocumentGenerator from '../components/DocumentGenerator'
 import MarketAnalysisCard from '../components/MarketAnalysisCard'
@@ -18,10 +18,13 @@ import PostExportSolver from '../components/PostExportSolver'
 import ExportAgentPanel from '../components/ExportAgentPanel'
 import PhotoAnalyzer from '../components/PhotoAnalyzer'
 import ProtectedFeature from '../components/ProtectedFeature'
-import UpgradeModal from '../components/UpgradeModal'
-import { useSubscription, TIERS, TOKEN_QUOTA } from '../context/SubscriptionContext'
+import ExportJourneyStepper from '../components/ExportJourneyStepper'
+import { useSubscription } from '../context/SubscriptionContext'
+import { useAuth } from '../context/AuthContext'
+import { getMyJourneys } from '../services/api'
 import { Link, useSearchParams } from 'react-router-dom'
 import NextStepBanner from '../components/NextStepBanner'
+import PageLoader from '../components/PageLoader'
 
 // ── Definisi Tab dengan featureKey ────────────────────────────────────────────
 const TABS = [
@@ -38,6 +41,25 @@ const TABS = [
   { key: 'postexport',label: 'Problem Solver', icon: <AlertOctagon size={18} />, desc: 'Masalah pasca ekspor',      featureKey: 'postexport',isNew: true },
   { key: 'alerts',    label: 'Notifikasi',     icon: <Bell size={18} />,         desc: 'Perubahan regulasi',        featureKey: 'alerts' },
 ]
+
+// ── Aturan "selesai" tiap langkah (menentukan kapan langkah berikutnya terbuka) ─
+// Langkah dengan data nyata memakai status Export Journey (server/app/services/journey_service.py);
+// langkah lain dianggap selesai setelah dibuka sekali (disimpan per user di localStorage).
+// Akses fitur per tier TETAP ditentukan canAccess(featureKey) — aturan ini hanya mengurutkan.
+const STEP_DONE_RULE = {
+  agent: { journeyKey: 'kesiapan',      statuses: ['berjalan', 'selesai'] }, // Export Agent sudah dijalankan
+  photo: { journeyKey: 'kemasan_label', statuses: ['berjalan', 'selesai'] }, // Foto produk sudah dianalisis
+  docs:  { journeyKey: 'dokumen',       statuses: ['selesai'] },             // minimal 1 dokumen dibuat
+}
+const VISITED_KEY = 'ne_demo_visited'
+function loadVisited(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key))
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
 
 // ── Tier badge config ─────────────────────────────────────────────────────────
 const TIER_BADGE = {
@@ -76,9 +98,58 @@ function TokenMeter({ tokensUsed, tokenQuota, tier }) {
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function DemoPage() {
   const [searchParams] = useSearchParams()
-  const [activeTab, setActiveTab]       = useState(() => TABS.some((t) => t.key === searchParams.get('tab')) ? searchParams.get('tab') : 'agent')
-  const [upgradeModal, setUpgradeModal] = useState(null) // { featureKey, featureLabel }
+  const [activeTab, setActiveTab] = useState(() => TABS.some((t) => t.key === searchParams.get('tab')) ? searchParams.get('tab') : 'agent')
   const { tier, canAccess, tokensUsed, tokenQuota } = useSubscription()
+  const { user } = useAuth()
+  // Hanya penjual yang punya Export Journey; selain itu urutan tidak dikunci.
+  const gated = !!user && user.role !== 'buyer'
+
+  // Progres Export Journey: steps === null berarti belum ada perjalanan / gagal dimuat.
+  // nba = next_best_action dari /mine yang sama, jadi banner tidak perlu memanggil /next-action lagi.
+  const [journey, setJourney] = useState({ ready: false, steps: null, nba: null })
+  const refreshJourney = useRef(null)
+  useEffect(() => {
+    if (!gated) return
+    let alive = true
+    let inFlight = false // satu request /mine pada satu waktu
+    let again = false    // ada permintaan baru saat request berjalan -> ulang sekali setelah selesai
+    let lastAt = 0
+    const run = () => {
+      if (inFlight) { again = true; return }
+      inFlight = true
+      lastAt = Date.now()
+      getMyJourneys()
+        .then((r) => {
+          const j = r.data?.[0]
+          if (alive) setJourney({ ready: true, steps: j?.steps ?? null, nba: j?.next_best_action ?? null })
+        })
+        // gagal sesaat: pertahankan progres terakhir, jangan mengunci ulang semua langkah
+        .catch(() => alive && setJourney((prev) => (prev.ready ? prev : { ready: true, steps: null, nba: null })))
+        .finally(() => { inFlight = false; if (alive && again) { again = false; run() } })
+    }
+    refreshJourney.current = run
+    run()
+    // Tidak ada polling interval; saat kembali ke tab browser, muat ulang hanya bila data sudah > 15 dtk
+    const onFocus = () => { if (Date.now() - lastAt > 15000) run() }
+    window.addEventListener('focus', onFocus)
+    return () => { alive = false; refreshJourney.current = null; window.removeEventListener('focus', onFocus) }
+  }, [gated])
+  // Muat ulang progres hanya saat pindah tab (bukan saat mount pertama, sudah dimuat di atas)
+  const prevTab = useRef(activeTab)
+  useEffect(() => {
+    if (prevTab.current === activeTab) return
+    prevTab.current = activeTab
+    refreshJourney.current?.()
+  }, [activeTab])
+
+  // Langkah tanpa data Journey: selesai setelah dibuka (per user)
+  const storageKey = `${VISITED_KEY}_${user?.id ? String(user.id).slice(0, 16) : 'guest'}`
+  const [visitedState, setVisitedState] = useState(() => ({ key: storageKey, items: loadVisited(storageKey) }))
+  const visited = visitedState.key === storageKey ? visitedState.items : loadVisited(storageKey)
+  useEffect(() => {
+    localStorage.setItem(visitedState.key, JSON.stringify(visitedState.items))
+  }, [visitedState])
+
   // Deep link dari "Langkah berikutnya" (mis. /demo?tab=photo) saat sudah di halaman ini
   const tabParam = searchParams.get('tab')
   const [prevTabParam, setPrevTabParam] = useState(tabParam)
@@ -87,17 +158,53 @@ export default function DemoPage() {
     if (tabParam && TABS.some((t) => t.key === tabParam)) setActiveTab(tabParam)
   }
 
-  const handleTabClick = (tab) => {
-    if (!canAccess(tab.featureKey)) {
-      // Tampilkan UpgradeModal alih-alih ganti tab
-      setUpgradeModal({ featureKey: tab.featureKey, featureLabel: tab.label })
-      return
-    }
-    setActiveTab(tab.key)
+  // ── Rantai langkah: hanya fitur yang boleh diakses tier aktif (yang terkunci tier disembunyikan) ──
+  const ready = !gated || journey.ready
+  const chain = TABS.filter((t) => canAccess(t.featureKey))
+  const statusOf = (k) => journey.steps?.find((s) => s.key === k)?.status
+  const isDone = (t) => {
+    const rule = STEP_DONE_RULE[t.key]
+    return rule ? rule.statuses.includes(statusOf(rule.journeyKey)) : visited.includes(t.key)
+  }
+  const doneFlags = chain.map(isDone)
+  const firstPending = doneFlags.indexOf(false) // -1 = semua selesai
+  // Langkah terakhir yang boleh dibuka: sampai langkah pertama yang belum selesai
+  const unlockedUpTo = !gated || !ready || firstPending === -1 ? chain.length - 1 : firstPending
+
+  // Tab yang benar-benar ditampilkan: deep link / navigasi ke langkah terkunci dialihkan ke langkah saat ini.
+  // Tab yang terkunci tier (tidak ada di rantai) tetap diteruskan agar ProtectedFeature menampilkan overlay.
+  const requestedIdx = chain.findIndex((t) => t.key === activeTab)
+  const effectiveTab = requestedIdx === -1 || requestedIdx <= unlockedUpTo ? activeTab : chain[unlockedUpTo].key
+
+  // Tandai langkah tanpa data Journey sebagai selesai setelah dibuka
+  if (ready && chain.some((t) => t.key === effectiveTab) && !STEP_DONE_RULE[effectiveTab] && !visited.includes(effectiveTab)) {
+    setVisitedState({ key: storageKey, items: [...visited, effectiveTab] })
+  }
+
+  const noJourney = gated && ready && journey.steps === null
+  const hiddenFeatureCount = TABS.length - chain.length
+  const stepperSteps = chain.map((t, i) => ({
+    key: t.key,
+    label: t.label,
+    desc: t.desc,
+    icon: t.icon,
+    done: doneFlags[i],
+    active: t.key === effectiveTab,
+    isNext: gated && ready && i === firstPending,
+    locked: i > unlockedUpTo,
+    lockReason: i > unlockedUpTo ? `Selesaikan dulu: ${chain[unlockedUpTo].label}` : undefined,
+    isNew: t.isNew,
+    badge: t.key === 'alerts' ? 4 : 0,
+  }))
+
+  const goToTab = (key) => {
+    const idx = chain.findIndex((t) => t.key === key)
+    if (idx > unlockedUpTo) return // langkah masih terkunci
+    setActiveTab(key)
   }
 
   const renderContent = () => {
-    switch (activeTab) {
+    switch (effectiveTab) {
       case 'photo': return (
         <ProtectedFeature featureKey="photo">
           <PhotoAnalyzer />
@@ -105,7 +212,7 @@ export default function DemoPage() {
       )
       case 'agent': return (
         <ProtectedFeature featureKey="agent">
-          <ExportAgentPanel onNavigate={setActiveTab} />
+          <ExportAgentPanel onNavigate={goToTab} />
         </ProtectedFeature>
       )
       case 'assistant': return (
@@ -185,7 +292,7 @@ export default function DemoPage() {
               </div>
               <div>
                 <h1 className="text-3xl font-display font-black text-secondary">Dashboard Ekspor</h1>
-                <p className="text-secondary/50 font-medium text-sm">10 modul AI untuk membantu UMKM Indonesia siap ekspor</p>
+                <p className="text-secondary/50 font-medium text-sm">{TABS.length} modul AI untuk membantu UMKM Indonesia siap ekspor</p>
               </div>
             </div>
 
@@ -243,69 +350,38 @@ export default function DemoPage() {
           </p>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="mb-8 overflow-x-auto">
-          <div className="flex gap-2 min-w-max pb-2" role="tablist" aria-label="Modul ekspor">
-            {TABS.map((tab) => {
-              const locked   = !canAccess(tab.featureKey)
-              const isActive = activeTab === tab.key && !locked
-
-              return (
-                <button
-                  key={tab.key}
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-controls={`panel-${tab.key}`}
-                  id={`tab-${tab.key}`}
-                  onClick={() => handleTabClick(tab)}
-                  className={`flex items-center gap-3 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap relative ${
-                    isActive
-                      ? 'bg-secondary text-white shadow-lg'
-                      : locked
-                      ? 'bg-slate-100 text-secondary/40 border border-dashed border-slate-300 cursor-pointer hover:border-slate-400'
-                      : 'bg-white text-secondary/60 hover:bg-white hover:text-secondary border border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <span className={isActive ? 'text-white' : locked ? 'text-secondary/30' : 'text-secondary/30'}>
-                    {locked ? <Lock size={16} /> : tab.icon}
-                  </span>
-                  <div className="text-left">
-                    <div className="leading-tight">{tab.label}</div>
-                    <div className={`text-[10px] font-medium ${isActive ? 'text-white/60' : 'text-secondary/30'}`}>{tab.desc}</div>
-                  </div>
-                  {tab.isNew && !locked && (
-                    <span className="absolute -top-1 -right-1 px-1.5 py-0.5 bg-accent text-white rounded-full text-[8px] font-black">NEW</span>
-                  )}
-                  {tab.key === 'alerts' && !locked && (
-                    <span className="w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-[9px] font-black ml-1">4</span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        {/* Alur langkah ekspor — tiap langkah = satu fitur, terkunci sampai langkah sebelumnya selesai */}
+        <section aria-label="Alur langkah ekspor" className="mb-8 bg-white border border-slate-200 rounded-2xl shadow-sm px-4 sm:px-6 py-5">
+          <ExportJourneyStepper steps={stepperSteps} onSelect={goToTab} />
+          {noJourney && (
+            <p role="status" className="mt-3 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-xs font-bold text-amber-700">
+              Belum ada perjalanan ekspor, jadi langkah berikutnya belum bisa dibuka.{' '}
+              <Link to="/perjalanan" className="underline text-accent">Buat perjalanan ekspor →</Link>
+            </p>
+          )}
+          {hiddenFeatureCount > 0 && (
+            <p className="mt-3 text-[11px] font-medium text-secondary/50 text-center">
+              {hiddenFeatureCount} fitur lain tersedia di paket yang lebih tinggi.{' '}
+              <Link to="/langganan" className="font-black text-accent hover:underline">Lihat paket →</Link>
+            </p>
+          )}
+        </section>
 
         {/* Tab Content */}
         <div
-          id={`panel-${activeTab}`}
+          id={`panel-${effectiveTab}`}
           role="tabpanel"
-          aria-label={TABS.find(t => t.key === activeTab)?.label}
+          aria-label={TABS.find(t => t.key === effectiveTab)?.label}
           className="animate-fadeInUp"
-          key={activeTab}
+          key={effectiveTab}
         >
-          {renderContent()}
-          <NextStepBanner refreshKey={activeTab} />
+          {/* Tahan konten sampai progres perjalanan dimuat: mencegah fitur terpasang lalu dialihkan (request ganda) */}
+          {!ready ? <PageLoader fullPage={false} className="py-24" /> : renderContent()}
+          {ready && (!gated || journey.steps === null
+            ? <NextStepBanner refreshKey={effectiveTab} />
+            : journey.nba && <NextStepBanner action={journey.nba} />)}
         </div>
       </main>
-
-      {/* Upgrade Modal */}
-      {upgradeModal && (
-        <UpgradeModal
-          featureKey={upgradeModal.featureKey}
-          featureLabel={upgradeModal.featureLabel}
-          onClose={() => setUpgradeModal(null)}
-        />
-      )}
     </div>
   )
 }

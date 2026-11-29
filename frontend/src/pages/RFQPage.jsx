@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Inbox, Loader2, Sparkles, Send, ShieldCheck, Users, Package } from 'lucide-react'
+import { Inbox, Sparkles, Send, ShieldCheck, Users, Package } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import NextStepBanner from '../components/NextStepBanner'
+import PageLoader from '../components/PageLoader'
 import {
   getMyRFQs, getRFQInbox, getRFQ, postRFQMessage, createRFQDraft, sendRFQDraft,
   getMyProducts, getBuyersForProduct, getProductsForBuyer, issueBadge,
@@ -47,7 +48,7 @@ function Conversation({ rfqId, isSeller, onChanged }) {
     await sendRFQDraft(rfqId, d.message_id, d.edited); setDrafts([]); load(); onChanged?.()
   }
 
-  if (!rfq) return <Loader2 className="animate-spin text-secondary/40" />
+  if (!rfq) return <PageLoader fullPage={false} className="py-10" />
   const msgs = rfq.messages.filter((m) => m.sent)
   return (
     <div>
@@ -142,7 +143,7 @@ function SellerTools() {
       </div>
       <div>
         <h3 className="text-sm font-black text-secondary mb-2 flex items-center gap-1"><Users size={14} /> Pembeli yang cocok</h3>
-        {!matches ? <Loader2 className="animate-spin text-secondary/40" /> : (
+        {!matches ? <PageLoader fullPage={false} className="py-10" /> : (
           <ul className="space-y-2">{matches.map((m) => (
             <MatchCard key={m.buyer.id} title={m.buyer.company_name} subtitle={`${m.buyer.country}${m.buyer.is_verified ? ' · terverifikasi' : ''}`} score={m.score} reasons={m.reasons} />
           ))}</ul>
@@ -156,7 +157,7 @@ function SellerTools() {
 function BuyerMatches() {
   const [data, setData] = useState(null)
   useEffect(() => { getProductsForBuyer().then((r) => setData(r.data)).catch(() => setData({ matches: [] })) }, [])
-  if (!data) return <Loader2 className="animate-spin text-secondary/40" />
+  if (!data) return <PageLoader fullPage={false} className="py-10" />
   if (!data.buyer) return <p className="text-xs text-secondary/60">{data.note || 'Profil minat belum diisi.'}</p>
   return (
     <ul className="space-y-2">{data.matches.map((m) => (

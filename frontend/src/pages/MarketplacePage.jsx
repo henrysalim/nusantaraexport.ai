@@ -10,6 +10,7 @@ import {
 import gsap from 'gsap';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import PageLoader from '../components/PageLoader'
 
 const CATEGORIES = ["Semua", "Makanan & Minuman", "Kerajinan", "Tekstil & Pakaian", "Minyak Atsiri", "Furniture"];
 
@@ -265,10 +266,7 @@ export default function MarketplacePage() {
 
         {/* Loading */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-32">
-            <Loader className="animate-spin text-accent mb-4" size={44} />
-            <span className="text-secondary/50 font-bold">Memuat produk marketplace...</span>
-          </div>
+          <PageLoader fullPage={false} className="py-32" />
         ) : products.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-2xl border border-slate-100">
             <Search size={48} className="mx-auto text-slate-300 mb-4" />
