@@ -5,11 +5,11 @@ Compliance Autopilot for Indonesian UMKM Export
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from app.rate_limit import limiter
 from app.api import rag, market, umkm, docs, chat, simulator, compliance, auth, community
-from app.api import marketplace, webhook_fonnte, ai_transparency, subscription
+from app.api import marketplace, webhook_fonnte, ai_transparency, subscription, agent, vision, rfq, badges, match, notifications, journey
 from app.services.vector_store import bootstrap_regulations
 import os
 import logging
@@ -24,12 +24,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Rate limiter (per IP)
-limiter = Limiter(key_func=get_remote_address)
-
 app = FastAPI(
     title="NusantaraExport.AI API",
-    description="Compliance Autopilot berbasis Cendol NLP & ChromaDB untuk UMKM Indonesia",
+    description="Compliance Autopilot berbasis Gemini + RAG (PostgreSQL full-text search) untuk UMKM Indonesia",
     version="2.3.0"
 )
 
@@ -104,15 +101,15 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 @app.on_event("startup")
 async def startup_event():
-    """Bootstrap ChromaDB, document tables, and verify auth database on startup."""
+    """Bootstrap regulation knowledge base, document tables, and verify auth database on startup."""
     logger.info("Starting NusantaraExport.AI Backend...")
 
-    # Bootstrap ChromaDB
+    # Bootstrap regulation knowledge base (PostgreSQL full-text search)
     try:
         bootstrap_regulations()
-        logger.info("✅ ChromaDB regulation data ready.")
+        logger.info("✅ Regulation knowledge base ready.")
     except Exception as e:
-        logger.warning(f"ChromaDB bootstrap warning: {e}")
+        logger.warning(f"Regulation bootstrap warning: {e}")
 
     # Bootstrap Document Generator table
     try:
@@ -139,8 +136,8 @@ async def root():
         "message": "Welcome to NusantaraExport.AI API (FastAPI)",
         "status": "Online",
         "version": "2.3.0",
-        "rag_vector_db": "ChromaDB Ready",
-        "nlp_engine": "Cendol NLP + Fallback Active",
+        "rag_store": "PostgreSQL full-text search",
+        "llm_engine": "Gemini + rule-based fallback",
         "auth": "JWT Authentication Active"
     }
 
@@ -152,8 +149,8 @@ async def health_check():
         "version": "2.3.0",
         "features": [
             "JWT Authentication",
-            "RAG (ChromaDB)",
-            "AI Chatbot (Cendol NLP + Fallback)",
+            "RAG (PostgreSQL full-text search)",
+            "AI Chatbot (Gemini + rule-based fallback)",
             "Export Readiness Simulator",
             "Dry Run Checkpoint Simulator",
             "Nego Coach",
@@ -184,6 +181,14 @@ app.include_router(marketplace.router, prefix="/api/marketplace", tags=["Marketp
 app.include_router(webhook_fonnte.router, prefix="/api/webhook", tags=["WhatsApp Webhook"])
 app.include_router(ai_transparency.router, prefix="/api/ai/transparency", tags=["AI Transparency"])
 app.include_router(subscription.router, prefix="/api/subscription", tags=["Subscription"])
+app.include_router(agent.router, prefix="/api/agent", tags=["Export Agent"])
+app.include_router(vision.router, prefix="/api/vision", tags=["Vision & Packaging Concept"])
+app.include_router(rfq.router, prefix="/api/rfq", tags=["RFQ"])
+app.include_router(badges.router, prefix="/api/badges", tags=["Verified Badge"])
+app.include_router(badges.catalog_router, prefix="/api/catalog", tags=["Catalog"])
+app.include_router(match.router, prefix="/api/match", tags=["Matchmaking"])
+app.include_router(notifications.router, prefix="/api/notifications", tags=["Notifications"])
+app.include_router(journey.router, prefix="/api/journey", tags=["Export Journey"])
 
 
 if __name__ == "__main__":

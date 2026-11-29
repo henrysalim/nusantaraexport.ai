@@ -480,6 +480,9 @@ def generate_document(
     if not os.path.exists(filepath):
         raise HTTPException(status_code=500, detail="File PDF tidak terbuat pada server.")
 
+    from app.services.journey_service import record_step
+    record_step(user_id, "dokumen", "selesai", result_ref=doc_id, result={"doc_type": doc_type},
+                product_name=data.get("product_name"))
     company = (data.get("company_name") or "dokumen").replace(" ", "_")
     safe_filename = f"{doc_type}_{company}.pdf"
 

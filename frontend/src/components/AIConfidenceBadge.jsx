@@ -8,7 +8,7 @@ const TIER_CONFIG = {
   },
   backup_llm: {
     icon: '↺',
-    label: 'Backup LLM',
+    label: 'OpenAI (cadangan)',
   },
   rule_based: {
     icon: '≡',

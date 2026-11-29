@@ -1,9 +1,9 @@
 """
 Subscription API — NusantaraExport.AI
-Endpoint dummy untuk manajemen langganan (tanpa payment gateway).
-Berfungsi sebagai pondasi untuk integrasi Midtrans/Xendit di masa depan.
+Manajemen langganan + pembayaran Midtrans Snap (sandbox) — lihat services/payment_service.py.
+Bila MIDTRANS_SERVER_KEY kosong, /activate tetap berjalan sebagai mode demo (tanpa bayar).
 """
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from typing import Optional
 from app.middleware import get_current_user
@@ -138,6 +138,11 @@ async def activate_subscription(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Tier tidak valid. Pilih: {', '.join(PLANS.keys())}"
         )
+    # Bila payment gateway aktif, paket berbayar hanya bisa diaktifkan lewat pembayaran
+    from app.services import payment_service
+    if payment_service.configured() and req.tier != "free":
+        raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                            detail="Paket berbayar diaktifkan lewat pembayaran (/api/subscription/checkout).")
 
     expires_at = None
     if req.tier != "free":
@@ -186,3 +191,51 @@ async def check_feature_access(
         "required_tier": required_tier,
         "has_access":    has_access,
     }
+
+
+# ── Pembayaran Midtrans Snap (sandbox) ───────────────────────────────────────
+class CheckoutRequest(BaseModel):
+    tier: str
+
+
+@router.get("/payment-config")
+async def payment_config():
+    """Info publik untuk frontend: apakah pembayaran aktif & mode sandbox."""
+    from app.services import payment_service
+    return {"enabled": payment_service.configured(), "sandbox": not payment_service.is_production()}
+
+
+@router.post("/checkout")
+def checkout(req: CheckoutRequest, current_user: dict = Depends(get_current_user)):
+    from app.services import payment_service
+    if req.tier not in PLANS or PLANS[req.tier]["price_idr"] <= 0:
+        raise HTTPException(status_code=400, detail="Pilih paket berbayar yang valid.")
+    if not payment_service.configured():
+        raise HTTPException(status_code=503, detail="Pembayaran belum dikonfigurasi (MIDTRANS_SERVER_KEY).")
+    try:
+        return payment_service.create_checkout(current_user, req.tier, PLANS[req.tier]["price_idr"])
+    except RuntimeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
+@router.post("/notify")
+async def midtrans_notify(request: Request):
+    """Webhook Midtrans (Payment Notification URL). Signature WAJIB valid."""
+    from app.services import payment_service
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Payload tidak valid.")
+    result = payment_service.handle_notification(payload)
+    if not result["ok"] and result["action"] == "invalid_signature":
+        raise HTTPException(status_code=403, detail="Signature tidak valid.")
+    return result
+
+
+@router.get("/order/{order_id}")
+def order_status(order_id: str, current_user: dict = Depends(get_current_user)):
+    from app.services import payment_service
+    order = payment_service.get_order(order_id, str(current_user["id"]))
+    if not order:
+        raise HTTPException(status_code=404, detail="Transaksi tidak ditemukan.")
+    return order

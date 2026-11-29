@@ -26,12 +26,15 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+PUBLIC_ROLES = {"umkm", "buyer"}
+
 # --- Request/Response Models ---
 
 class RegisterRequest(BaseModel):
     full_name: str
     email: str
     password: str
+    role: str = "umkm"  # 'umkm' | 'buyer' (admin tidak bisa didaftarkan publik)
 
 
 class LoginRequest(BaseModel):
@@ -117,6 +120,10 @@ async def register(req: RegisterRequest, response: Response):
             detail=msg
         )
 
+    role = (req.role or "umkm").strip().lower()
+    if role not in PUBLIC_ROLES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Peran tidak valid (umkm atau buyer)")
+
     # Check if email already exists
     existing = execute_auth_query(
         "SELECT id FROM users WHERE email = %s",
@@ -133,11 +140,11 @@ async def register(req: RegisterRequest, response: Response):
     hashed_pw = hash_password(req.password)
     user = execute_auth_query(
         """
-        INSERT INTO users (full_name, email, password)
-        VALUES (%s, %s, %s)
-        RETURNING id, full_name, email, created_at, updated_at
+        INSERT INTO users (full_name, email, password, role)
+        VALUES (%s, %s, %s, %s)
+        RETURNING id, full_name, email, role, created_at, updated_at
         """,
-        (req.full_name.strip(), req.email.lower().strip(), hashed_pw),
+        (req.full_name.strip(), req.email.lower().strip(), hashed_pw, role),
         fetch_one=True
     )
 
@@ -148,7 +155,7 @@ async def register(req: RegisterRequest, response: Response):
         )
 
     # Generate tokens
-    token_data = {"sub": str(user["id"]), "email": user["email"]}
+    token_data = {"sub": str(user["id"]), "email": user["email"], "role": user.get("role") or "umkm"}
     access_token = create_access_token(token_data)
     refresh_token = create_refresh_token(token_data)
 
@@ -161,6 +168,7 @@ async def register(req: RegisterRequest, response: Response):
             "id": str(user["id"]),
             "full_name": user["full_name"],
             "email": user["email"],
+            "role": user.get("role") or "umkm",
             "created_at": str(user["created_at"]),
             "updated_at": str(user["updated_at"]),
         },
@@ -183,7 +191,7 @@ async def login(req: LoginRequest, response: Response):
 
     # Find user by email
     user = execute_auth_query(
-        "SELECT id, full_name, email, password, created_at, updated_at FROM users WHERE email = %s",
+        "SELECT id, full_name, email, password, COALESCE(role, 'umkm') AS role, created_at, updated_at FROM users WHERE email = %s",
         (req.email.lower().strip(),),
         fetch_one=True
     )
@@ -202,7 +210,7 @@ async def login(req: LoginRequest, response: Response):
         )
 
     # Generate tokens
-    token_data = {"sub": str(user["id"]), "email": user["email"]}
+    token_data = {"sub": str(user["id"]), "email": user["email"], "role": user.get("role") or "umkm"}
     access_token = create_access_token(token_data)
     refresh_token = create_refresh_token(token_data)
 
@@ -215,6 +223,7 @@ async def login(req: LoginRequest, response: Response):
             "id": str(user["id"]),
             "full_name": user["full_name"],
             "email": user["email"],
+            "role": user.get("role") or "umkm",
             "created_at": str(user["created_at"]),
             "updated_at": str(user["updated_at"]),
         },
@@ -232,7 +241,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     try:
         user = execute_auth_query(
             """
-            SELECT id, full_name, email,
+            SELECT id, full_name, email, COALESCE(role, 'umkm') AS role,
                    COALESCE(phone, '') as phone,
                    COALESCE(business_name, '') as business_name,
                    COALESCE(province, '') as province,
@@ -306,7 +315,7 @@ async def refresh_token(request: Request, response: Response, body: RefreshReque
 
         # Verify user still exists
         user = execute_auth_query(
-            "SELECT id, full_name, email FROM users WHERE id = %s",
+            "SELECT id, full_name, email, COALESCE(role, 'umkm') AS role FROM users WHERE id = %s",
             (user_id,),
             fetch_one=True
         )
@@ -318,7 +327,7 @@ async def refresh_token(request: Request, response: Response, body: RefreshReque
             )
 
         # Generate new access token
-        token_data = {"sub": str(user["id"]), "email": user["email"]}
+        token_data = {"sub": str(user["id"]), "email": user["email"], "role": user.get("role") or "umkm"}
         new_access_token = create_access_token(token_data)
         new_refresh_token = create_refresh_token(token_data)
 

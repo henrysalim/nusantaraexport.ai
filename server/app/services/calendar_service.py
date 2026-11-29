@@ -5,6 +5,7 @@ based on the commodity type and destination country.
 """
 import json
 import logging
+from app.services.openai_fallback import gemini_with_fallback
 import os
 import re
 from typing import Optional
@@ -19,6 +20,7 @@ def _get_gemini_key() -> Optional[str]:
     return key if key else None
 
 
+@gemini_with_fallback(json_mode=True)
 def _call_gemini(prompt: str, max_tokens: int = 1500) -> Optional[str]:
     key = _get_gemini_key()
     if not key:
@@ -59,7 +61,7 @@ Your response must be a JSON object with this exact structure:
   "key_deadlines": [
     {{
       "deadline": "Name of document/milestone (e.g., 'Phytosanitary Certificate', 'Sertifikat Fumigasi', 'Booking Kontainer')",
-      "rule": "Explanation of timeline rule (e.g., 'Diajukan maks. 7 hari sebelum kapal berangkat') in Indonesian",
+      "rule": "Explanation of timeline rule (e.g., 'Diajukan paling cepat 7 hari sebelum perkiraan ekspor, sebelum barang masuk kawasan pabean') in Indonesian",
       "priority": "high" or "medium" or "low"
     }}
   ],
@@ -103,8 +105,8 @@ def get_fallback_calendar(commodity: str, destination: str) -> dict:
     
     # Deadlines default
     key_deadlines = [
-        {"deadline": "Surat Keterangan Asal (SKA)", "rule": "Diajukan maks. 3-7 hari setelah kapal berangkat untuk klaim tarif FTA", "priority": "high"},
-        {"deadline": "Pemberitahuan Ekspor Barang (PEB)", "rule": "Diajukan paling lambat 7 hari sebelum kapal berangkat", "priority": "high"},
+        {"deadline": "Surat Keterangan Asal (SKA)", "rule": "Ajukan lewat e-SKA sekitar tanggal pengapalan agar bisa dipakai buyer untuk klaim tarif FTA (cek ketentuan IPSKA)", "priority": "high"},
+        {"deadline": "Pemberitahuan Ekspor Barang (PEB)", "rule": "Diajukan paling cepat 7 hari sebelum perkiraan ekspor dan sebelum barang masuk kawasan pabean", "priority": "high"},
         {"deadline": "Booking Kontainer (FCL/LCL)", "rule": "Minimal 14 hari sebelum target pelayaran demi ketersediaan ruang", "priority": "medium"},
     ]
     

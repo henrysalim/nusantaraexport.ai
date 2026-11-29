@@ -66,3 +66,19 @@ async def send_whatsapp_message(target: str, message: str) -> dict:
     except httpx.RequestError as exc:
         logger.error(f"Fonnte network error: {exc}")
         raise RuntimeError(f"Koneksi ke Fonnte gagal: {exc}")
+
+
+def send_whatsapp_message_sync(target: str, message: str) -> dict:
+    """Versi sinkron (untuk endpoint def/BackgroundTasks). Token dibaca saat dipanggil."""
+    token = os.getenv("FONNTE_TOKEN", "")
+    if not token:
+        raise RuntimeError("FONNTE_TOKEN belum dikonfigurasi.")
+    clean_target = "".join(filter(str.isdigit, target))
+    if not clean_target:
+        raise ValueError("Nomor target tidak valid")
+    resp = httpx.post(FONNTE_API_URL, data={"target": clean_target, "message": message, "countryCode": "62"},
+                      headers={"Authorization": token}, timeout=15.0)
+    data = resp.json()
+    if resp.status_code != 200 or not data.get("status"):
+        raise RuntimeError(f"Fonnte API gagal: {data.get('reason', resp.text)[:120]}")
+    return data

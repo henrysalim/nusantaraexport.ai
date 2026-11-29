@@ -1,9 +1,11 @@
 """
 HS Code Service — Real-time AI classification & FTA tariff preferentials logic.
-Uses gemini-3.0-flash-lite for WCO 6-digit classification and dynamic FTA rate generation.
+Uses Gemini for WCO 6-digit classification; local keyword fallback when Gemini is unavailable.
+Gemini-generated (non-database) records are labelled as unverified AI estimates.
 """
 import json
 import logging
+from app.services.openai_fallback import gemini_with_fallback
 import os
 import re
 from pathlib import Path
@@ -29,6 +31,27 @@ def _load_hs_code_db() -> dict:
     return _hs_code_db
 
 
+_STOPWORDS = {"dan", "untuk", "the", "of", "non", "dengan", "yang", "atau", "utuh", "mentah", "kering"}
+
+
+def _keyword_match(product_name: str, db: dict) -> Optional[str]:
+    """
+    Cocokkan nama produk ke entri hs_code_db.json lewat irisan kata (tanpa AI).
+    Dipakai saat Gemini tidak tersedia. Return kunci 6 digit atau None.
+    Seri: entri pertama di urutan DB yang menang (deterministik).
+    """
+    words = {w for w in re.findall(r"[a-z]+", product_name.lower()) if len(w) > 2 and w not in _STOPWORDS}
+    best, best_score = None, 0
+    for key, info in db.items():
+        entry_words = {w for w in re.findall(r"[a-z]+", info.get("product", "").lower())
+                       if len(w) > 2 and w not in _STOPWORDS}
+        score = len(words & entry_words)
+        if score > best_score:
+            best, best_score = key, score
+    return best
+
+
+@gemini_with_fallback(json_mode=True, parse_json=True)
 def _call_gemini_json(prompt: str) -> Optional[dict]:
     """Call gemini-3.0-flash-lite expecting a JSON response."""
     gemini_key = os.getenv("GEMINI_API_KEY")
@@ -60,6 +83,14 @@ def _call_gemini_json(prompt: str) -> Optional[dict]:
         return None
 
 
+def format_hs(code: str) -> str:
+    """Rapikan kode ke format XXXX.XX[.XX] (model kadang mengembalikan '460219.10')."""
+    d = re.sub(r"\D", "", str(code or ""))
+    if len(d) < 6:
+        return str(code or "")
+    return f"{d[:4]}.{d[4:6]}" + (f".{d[6:8]}" if len(d) >= 8 else "")
+
+
 def classify_product_hs_code(product_name: str) -> dict:
     """
     Classify a free-text product name into a standard HS code and get FTA results.
@@ -71,21 +102,28 @@ def classify_product_hs_code(product_name: str) -> dict:
     """
     db = _load_hs_code_db()
     
-    # ── Step 1: Predict WCO 6-digit code via Gemini ──
-    # Provide hints from our database to help Gemini map to mapped codes when applicable.
-    db_hints = [f"'{key}' ({info['product']})" for key, info in db.items()]
-    hints_str = ", ".join(db_hints)
+    # ── Step 1: Klasifikasi WCO 6 digit secara INDEPENDEN ──
+    # Sengaja TANPA daftar kode DB lokal: hint DB sebelumnya mendorong model "memaksakan" produk ke kode
+    # yang ada di DB (bubuk kakao → 1801, keripik pisang → keripik singkong). DB hanya dipakai bila
+    # hasil klasifikasi independen kebetulan sama persis (cek silang).
+    prompt = f"""You are a customs classification expert applying the WCO Harmonized System 2022 and its
+General Rules of Interpretation (GRI). Classify this Indonesian product description: "{product_name}".
 
-    prompt = f"""You are an expert customs officer and trade analyst specializing in Indonesian export codes (HS Codes).
-Analyze the Indonesian product description: "{product_name}".
+Work step by step internally:
+1. Identify the material/ingredient, processing state (fresh, dried, roasted, ground, frozen, cooked,
+   fermented), and function/use of the product.
+2. Pick the Chapter, then the 4-digit heading using heading texts and Section/Chapter Notes (GRI 1).
+   Processed food preparations are usually Chapters 16-21, not the raw-material chapter.
+   Articles are classified by what they are (e.g. bags/basketware, tableware, furniture, garments),
+   not only by their material.
+3. Pick the 6-digit subheading (GRI 6).
 
-Predict its WCO 6-digit Harmonized System (HS) code prefix.
-Hints: We have highly detailed local database entries for these 6-digit prefixes: [{hints_str}]. If the product fits any of these, map it to that exact 6-digit code!
-
-Return a JSON object containing:
-  "hs_code_6_digit": "string of 6 digits (e.g., '090121' or '640351')"
-  "suggested_name": "clean display name of the product in Indonesian/English"
-  "reason": "brief reason for this classification in Indonesian"
+Return a JSON object:
+  "hs_code_6_digit": "6 digits, e.g. '090121'"
+  "heading_4_digit": "4 digits"
+  "suggested_name": "clean product name in Indonesian"
+  "reason": "1-2 sentences in Indonesian explaining heading and subheading choice"
+  "confidence": number 0-1
 
 Respond ONLY with valid JSON."""
 
@@ -96,6 +134,14 @@ Respond ONLY with valid JSON."""
     if classification:
         hscode_6 = str(classification.get("hs_code_6_digit", "")).replace(".", "").strip()
         hscode_6 = re.sub(r"\D", "", hscode_6)[:6]
+
+    # ── Step 1b: Gemini tidak tersedia → cocokkan kata kunci ke DB lokal ──
+    keyword_hit = False
+    if not hscode_6:
+        hscode_6 = _keyword_match(product_name, db) or ""
+        keyword_hit = bool(hscode_6)
+        if keyword_hit:
+            logger.info(f"HS Code Lookup: Gemini unavailable, keyword match → {hscode_6}")
 
     # ── Step 2: Local Database Lookup ──
     if hscode_6 and hscode_6 in db:
@@ -111,8 +157,15 @@ Respond ONLY with valid JSON."""
             "fta_results": record["fta_results"],
             "best_fta": record["best_fta"],
             "best_saving": record["best_saving"],
-            "reason": classification.get("reason", "Klasifikasi terverifikasi sistem."),
-            "data_source": "Indonesia Customs Database (Verifikasi Preferensial)"
+            "reason": (
+                "Dicocokkan lewat kata kunci karena AI tidak tersedia — pastikan jenis produk sesuai."
+                if keyword_hit else (classification or {}).get("reason", "Klasifikasi terverifikasi sistem.")
+            ),
+            "data_source": (
+                "hs_code_db.json (kecocokan kata kunci, perlu verifikasi)"
+                if keyword_hit else "hs_code_db.json (kurasi internal, cocok dengan klasifikasi AI independen) — cek BTKI/INSW"
+            ),
+            "verification_note": record.get("verification_note"),
         }
 
     # ── Step 3: Dynamic AI Fallback (Gemini-generated record) ──
@@ -121,7 +174,8 @@ Respond ONLY with valid JSON."""
     # If Gemini couldn't map, we let it generate a complete Indonesian-specific 8-digit record
     fallback_prompt = f"""You are a customs consultant for Indonesian MSEs (UMKM).
 Generate a realistic Indonesian 8-digit HS Code classification and custom tariff preference rates for the product: "{product_name}".
-Predicted 6-digit prefix is: "{hscode_6 or 'Unknown'}".
+Independently predicted WCO 6-digit subheading: "{hscode_6 or 'Unknown'}". The 8-digit code MUST start with
+these 6 digits when they are known; do not change the heading.
 
 Provide:
 1. A valid 8-digit HS code format (e.g. '1234.56.78').
@@ -158,7 +212,14 @@ Respond ONLY with valid JSON."""
         required_keys = ["product", "hs_code", "description", "chapter", "mfn_tariff", "fta_results", "best_fta", "best_saving"]
         if all(k in dynamic_record for k in required_keys):
             dynamic_record["reason"] = classification.get("reason", "Hasil klasifikasi dinamis AI.") if classification else "Klasifikasi otomatis AI."
-            dynamic_record["data_source"] = "NusantaraExport.AI Real-Time Tariff Estimator"
+            got6 = re.sub(r"\D", "", str(dynamic_record.get("hs_code", "")))[:6]
+            if len(hscode_6) == 6 and got6 != hscode_6:
+                # Jangan biarkan langkah 8 digit mengubah subpos hasil klasifikasi; tampilkan 6 digit saja.
+                dynamic_record["hs_code"] = f"{hscode_6[:4]}.{hscode_6[4:]}"
+            else:
+                dynamic_record["hs_code"] = format_hs(dynamic_record.get("hs_code", ""))
+            # Kode & tarif di sini DIBUAT oleh Gemini, bukan dari database resmi → wajib diberi label jujur.
+            dynamic_record["data_source"] = "Estimasi AI (Gemini/OpenAI) — belum terverifikasi, cek BTKI/INSW"
             return dynamic_record
 
     # ── Step 4: True Hardcoded Fallback (in case API is completely offline/fails) ──

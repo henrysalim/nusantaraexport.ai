@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 export default function LoginPage() {
   const [isRegister, setIsRegister] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'umkm' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [errors, setErrors] = useState({})
@@ -17,7 +17,7 @@ export default function LoginPage() {
 
   // Redirect if already authenticated
   if (isAuthenticated) {
-    const from = location.state?.from || '/demo'
+    const from = location.state?.from || '/perjalanan'
     navigate(from, { replace: true })
     return null
   }
@@ -53,7 +53,7 @@ export default function LoginPage() {
     try {
       if (isRegister) {
         // Register via Backend API
-        await register(form.name.trim(), form.email.trim(), form.password)
+        await register(form.name.trim(), form.email.trim(), form.password, form.role)
         setSuccess('Akun berhasil dibuat! Mengalihkan...')
       } else {
         // Login via Backend API
@@ -62,7 +62,7 @@ export default function LoginPage() {
       }
       
       setTimeout(() => {
-        const from = location.state?.from || '/demo'
+        const from = location.state?.from || '/perjalanan'
         navigate(from, { replace: true })
       }, 1000)
     } catch (err) {
@@ -118,6 +118,20 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
+            {isRegister && (
+              <fieldset>
+                <legend className="text-[10px] font-black text-secondary/40 uppercase tracking-widest mb-2 block">Saya adalah</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {[{ v: 'umkm', l: 'UMKM / Penjual' }, { v: 'buyer', l: 'Pembeli / Buyer' }].map((o) => (
+                    <button key={o.v} type="button" aria-pressed={form.role === o.v}
+                      onClick={() => setForm({ ...form, role: o.v })}
+                      className={`py-3 rounded-xl border text-sm font-bold ${form.role === o.v ? 'bg-accent text-white border-accent' : 'bg-white text-secondary border-slate-200'}`}>
+                      {o.l}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             {isRegister && (
               <div>
                 <label htmlFor="name" className="text-[10px] font-black text-secondary/40 uppercase tracking-widest mb-2 block">Nama Lengkap</label>

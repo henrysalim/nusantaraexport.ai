@@ -4,6 +4,7 @@ Uses Gemini 3.1 Flash Lite to generate dynamic resolutions, cost impacts, and pr
 """
 import json
 import logging
+from app.services.openai_fallback import gemini_with_fallback
 import os
 import re
 from typing import Optional
@@ -18,6 +19,7 @@ def _get_gemini_key() -> Optional[str]:
     return key if key else None
 
 
+@gemini_with_fallback(json_mode=True)
 def _call_gemini(prompt: str, max_tokens: int = 1200) -> Optional[str]:
     key = _get_gemini_key()
     if not key:

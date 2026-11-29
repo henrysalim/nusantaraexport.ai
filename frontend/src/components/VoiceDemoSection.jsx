@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { cleanForSpeech } from '../utils/speech'
 import { Volume2, Square, ExternalLink, Zap } from 'lucide-react'
 import { sendChatMessage } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
@@ -286,7 +287,7 @@ export default function VoiceDemoSection() {
       return
     }
     if (!queryResult?.answer) return
-    const utterance = new SpeechSynthesisUtterance(queryResult.answer)
+    const utterance = new SpeechSynthesisUtterance(cleanForSpeech(queryResult.answer))
     utterance.lang = 'id-ID'
     utterance.rate = 0.95
     utterance.onend = () => setIsReadingAnswer(false)

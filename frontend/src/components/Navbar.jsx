@@ -11,8 +11,12 @@ const navLinks = [
     dropdownItems: [
       { href: "/komunitas", label: "Komunitas" },
       { href: "/marketplace", label: "Marketplace" },
+      { href: "/katalog", label: "Katalog Buyer (EN)" },
+      { href: "/rfq", label: "RFQ & Inbox" },
+      { href: "/transparansi-ai", label: "Transparansi & Evaluasi AI" },
     ],
   },
+  { href: "/perjalanan", label: "Perjalanan Ekspor" },
   { href: "/langganan", label: "Langganan" },
   { href: "/kemitraan", label: "Kemitraan" },
   { href: "/kontak", label: "Hubungi Kami" },
@@ -198,8 +202,8 @@ export default function Navbar() {
                 <LogIn size={16} className="text-accent" /> Masuk
               </Link>
             )}
-            <Link to="/demo" className="btn-primary shrink-0">
-              Coba Sekarang
+            <Link to="/perjalanan" className="btn-primary shrink-0">
+              Mulai Perjalanan Ekspor
             </Link>
           </div>
         </div>
@@ -272,7 +276,7 @@ export default function Navbar() {
               )}
             </li>
             <li role="none">
-              <Link to="/demo" onClick={() => setMenuOpen(false)} className="btn-primary w-full justify-center" role="menuitem">Coba Sekarang</Link>
+              <Link to="/perjalanan" onClick={() => setMenuOpen(false)} className="btn-primary w-full justify-center" role="menuitem">Mulai Perjalanan Ekspor</Link>
             </li>
           </ul>
         </div>

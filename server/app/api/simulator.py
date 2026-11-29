@@ -15,6 +15,7 @@ from app.services.nego_service import (
 )
 from app.services.calendar_service import generate_export_calendar
 from app.services.readiness_service import (
+    doc_is_owned,
     get_required_documents,
     get_cost_breakdown,
     get_certification_items,
@@ -83,7 +84,7 @@ def calculate_readiness(req: ReadinessRequest, current_user: dict = Depends(get_
     doc_items = []
     doc_score = 0
     for doc in required_docs:
-        if doc in all_user_docs or doc.lower() in [d.lower() for d in all_user_docs]:
+        if doc_is_owned(doc, all_user_docs):
             doc_items.append({"doc": doc, "status": "pass"})
             doc_score += 1
         else:
@@ -155,6 +156,10 @@ def calculate_readiness(req: ReadinessRequest, current_user: dict = Depends(get_
     )
     log_inference("readiness", readiness_metadata)
 
+    from app.services.journey_service import record_step, READINESS_PASS
+    record_step(str(current_user.get("id")), "kesiapan", "selesai" if overall >= READINESS_PASS else "berjalan",
+                result={"score": overall, "missing": [i["doc"] for i in doc_items if i["status"] == "fail"][:8]},
+                product_name=commodity)
     return ReadinessResponse(
         product=commodity,
         destination=dest_name,

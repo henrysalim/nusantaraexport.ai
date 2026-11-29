@@ -3,11 +3,37 @@
  * Halaman langganan mandiri di route /langganan.
  * Dapat diakses tanpa login. Tombol "Aktifkan" redirect ke /login jika belum login.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, Zap, Star, Crown, Sparkles, Lock, ChevronDown, ChevronUp } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useSubscription, TIERS, TOKEN_QUOTA } from '../context/SubscriptionContext'
+import { getPaymentConfig, createCheckout, getOrderStatus } from '../services/api'
+
+const MIDTRANS_CLIENT_KEY = import.meta.env.VITE_MIDTRANS_CLIENT_KEY || ''
+
+/** Muat Snap.js Midtrans sekali (sandbox/production). */
+function loadSnap(sandbox) {
+  if (window.snap) return Promise.resolve(window.snap)
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script')
+    el.src = sandbox ? 'https://app.sandbox.midtrans.com/snap/snap.js' : 'https://app.midtrans.com/snap/snap.js'
+    el.setAttribute('data-client-key', MIDTRANS_CLIENT_KEY)
+    el.onload = () => resolve(window.snap)
+    el.onerror = () => reject(new Error('Gagal memuat Midtrans'))
+    document.body.appendChild(el)
+  })
+}
+
+/** Tunggu webhook Midtrans mengaktifkan paket (maks ~20 detik). */
+async function waitForActivation(orderId) {
+  for (let i = 0; i < 10; i++) {
+    const r = await getOrderStatus(orderId)
+    if (r.data.activated_at) return true
+    await new Promise((res) => setTimeout(res, 2000))
+  }
+  return false
+}
 
 // ── Data Paket ────────────────────────────────────────────────────────────────
 const PLANS = [
@@ -137,12 +163,40 @@ export default function PricingPage() {
   const [activatingTier, setActivatingTier] = useState(null)
   const [openFaq, setOpenFaq] = useState(null)
 
+  const [payment, setPayment] = useState({ enabled: false, sandbox: true })
+  useEffect(() => { getPaymentConfig().then((r) => setPayment(r.data)).catch(() => {}) }, [])
+
+  const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(null), 4500) }
+
+  const payWithMidtrans = async (planKey) => {
+    setActivatingTier(planKey)
+    try {
+      const { data } = await createCheckout(planKey)
+      const snap = await loadSnap(data.sandbox)
+      snap.pay(data.snap_token, {
+        onSuccess: async () => {
+          const ok = await waitForActivation(data.order_id)
+          if (ok) { activateTier(planKey); showToast(`Pembayaran berhasil. Paket ${TIERS[planKey]?.label} aktif!`) }
+          else showToast('Pembayaran diterima, menunggu konfirmasi Midtrans...')
+          setActivatingTier(null)
+        },
+        onPending: () => { showToast('Menunggu pembayaran diselesaikan.'); setActivatingTier(null) },
+        onError: () => { showToast('Pembayaran gagal.'); setActivatingTier(null) },
+        onClose: () => setActivatingTier(null),
+      })
+    } catch (e) {
+      showToast(e?.response?.data?.detail || 'Gagal memulai pembayaran.')
+      setActivatingTier(null)
+    }
+  }
+
   const handleActivate = (planKey) => {
     if (!isAuthenticated) {
       navigate('/login')
       return
     }
     if (planKey === activeTier) return
+    if (payment.enabled && planKey !== 'free') { payWithMidtrans(planKey); return }
 
     setActivatingTier(planKey)
     // Simulasi delay agar terkesan ada proses
@@ -156,6 +210,16 @@ export default function PricingPage() {
 
   return (
     <div className="min-h-screen bg-slate-soft pt-28 pb-20 px-4">
+      {payment.enabled && payment.sandbox && (
+        <div role="note" className="max-w-3xl mx-auto mb-6 p-3 rounded-xl bg-yellow-50 border border-yellow-300 text-yellow-900 text-xs font-bold text-center">
+          MODE UJI (Midtrans Sandbox): tidak ada uang sungguhan yang ditarik. Gunakan kartu/VA uji dari dokumentasi Midtrans.
+        </div>
+      )}
+      {!payment.enabled && (
+        <div role="note" className="max-w-3xl mx-auto mb-6 p-3 rounded-xl bg-slate-100 border border-slate-200 text-secondary/70 text-xs font-bold text-center">
+          Mode demo: aktivasi paket tanpa pembayaran.
+        </div>
+      )}
       {/* Toast notifikasi */}
       {toast && (
         <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-secondary text-white px-6 py-3 rounded-2xl shadow-2xl font-black text-sm flex items-center gap-2 animate-fadeInUp">

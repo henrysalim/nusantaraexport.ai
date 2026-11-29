@@ -33,6 +33,8 @@ export const TOKEN_QUOTA = {
 const TIER_RANK = { free: 0, starter: 1, pro: 2, premium: 3 }
 
 export const FEATURE_TIER = {
+  agent:      'free',
+  photo:      'free',     // kuota mockup harian dibatasi di backend     // fitur unggulan demo; dibatasi rate limit di backend
   chatbot:    'free',     // semua bisa, tapi kuota token berbeda
   packaging:  'free',     // free: 1x/hari, starter+: unlimited
   docs:       'pro',

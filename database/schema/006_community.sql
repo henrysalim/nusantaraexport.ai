@@ -67,7 +67,7 @@ BEGIN
 END;
 $$ language 'plpgsql';
 
-CREATE TRIGGER update_posts_updated_at
+CREATE OR REPLACE TRIGGER update_posts_updated_at
     BEFORE UPDATE ON community_posts
     FOR EACH ROW
     EXECUTE FUNCTION update_community_posts_updated_at();
@@ -81,7 +81,7 @@ BEGIN
 END;
 $$ language 'plpgsql';
 
-CREATE TRIGGER update_comments_updated_at
+CREATE OR REPLACE TRIGGER update_comments_updated_at
     BEFORE UPDATE ON community_comments
     FOR EACH ROW
     EXECUTE FUNCTION update_community_comments_updated_at();

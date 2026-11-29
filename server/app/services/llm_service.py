@@ -1,14 +1,17 @@
 """
-CendolNLPService v3.1 — Gemini-First Architecture dengan Anti-Hallucination Guard
-                         + AI Transparency Metadata (confidence, thinking steps, tier).
+LLMService v4.0 — Gemini dengan Anti-Hallucination Guard
+                  + AI Transparency Metadata (confidence, thinking steps, tier).
 
-Tier 1: Google Gemini Flash (primary — fast, gratis, cerdas)
-Tier 2: Cendol NLP / HuggingFace (jika Gemini gagal)
-Tier 3: Rule-based engine (always works, never crashes)
+Tier 1: Google Gemini (primer; retry otomatis ke model cadangan Gemini bila 429/503)
+Tier 2: OpenAI (OPENAI_MODEL, model hemat) — bila Gemini gagal (429 kuota, 5xx, timeout)
+Tier 3: Rule-based engine (selalu jalan, tidak pernah crash)
+
+Catatan: tier Cendol/HuggingFace sudah dihapus (keputusan tim, Nov 2026).
+Label tier "backup_llm" sekarang berarti OpenAI.
 
 Semua fitur diarahkan ke Gemini dengan:
 - System prompt ketat berbasis fakta ekspor Indonesia
-- Grounding ke RAG context (ChromaDB)
+- Grounding ke RAG context (PostgreSQL full-text search)
 - Temperature rendah (0.2) untuk mengurangi halusinasi
 - Instruksi eksplisit: "Jangan mengarang data, jika tidak tahu katakan tidak tahu"
 - Chain-of-Thought: blok <thinking> diekstrak untuk transparansi ke user
@@ -21,14 +24,11 @@ import time
 from typing import Optional, Dict, Any
 from dotenv import load_dotenv
 
-load_dotenv(override=True)
+load_dotenv()
 logger = logging.getLogger(__name__)
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
 GEMINI_MODEL   = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-CENDOL_API_KEY = os.getenv("CENDOL_API_KEY", "")
-BACKUP_LLM_PROVIDER = os.getenv("BACKUP_LLM_PROVIDER", "huggingface")
-BACKUP_LLM_API_KEY  = os.getenv("BACKUP_LLM_API_KEY", "")
 
 # Import AI metadata service (setelah load_dotenv agar path resolver jalan)
 try:
@@ -70,10 +70,10 @@ Langkah 3: Rumuskan rincian jawaban untuk pengguna
 {rag_context}"""
 
 
-class CendolNLPService:
+class LLMService:
     """
-    Gemini-first LLM orchestrator dengan anti-hallucination system prompt.
-    Failsafe 3-tier: Gemini → Backup LLM → Rule-based fallback.
+    Orkestrator LLM berbasis Gemini dengan anti-hallucination system prompt.
+    Failsafe 3-tier: Gemini → OpenAI → Rule-based fallback.
     """
 
     @staticmethod
@@ -108,7 +108,7 @@ class CendolNLPService:
         module: str = "chat",
     ) -> Dict[str, Any]:
         """
-        Generate AI response dengan 3-tier fallback.
+        Generate AI response dengan fallback 2 tier (Gemini → rule-based).
         Mengembalikan DICT (bukan string) dengan answer + ai_metadata.
 
         Returns:
@@ -129,31 +129,29 @@ class CendolNLPService:
         # Tier 1: Gemini (Primary)
         if GEMINI_API_KEY:
             try:
-                result = CendolNLPService._call_gemini(
+                result = LLMService._call_gemini(
                     prompt, context, image_base64, mime_type
                 )
                 if result:
-                    logger.info("✅ Response dari Gemini Flash (Tier 1)")
-                    log_inference(module, result) if _HAS_METADATA_SERVICE else None
+                    logger.info("✅ Response dari Gemini (Tier 1)")
+                    if _HAS_METADATA_SERVICE:
+                        log_inference(module, result)
                     return result
             except Exception as e:
                 logger.warning(f"Gemini Tier 1 failed: {e}")
 
-        # Tier 2: Backup LLM (Cendol / HuggingFace)
-        if CENDOL_API_KEY or BACKUP_LLM_API_KEY:
-            try:
-                result = CendolNLPService._call_backup_llm(prompt, context)
-                if result:
-                    logger.info("✅ Response dari Backup LLM (Tier 2)")
-                    log_inference(module, result) if _HAS_METADATA_SERVICE else None
-                    return result
-            except Exception as e:
-                logger.warning(f"Backup LLM Tier 2 failed: {e}")
+        # Tier 2: OpenAI (fallback bila Gemini 429/5xx/timeout)
+        result = LLMService._call_openai(prompt, context, image_base64, mime_type)
+        if result:
+            if _HAS_METADATA_SERVICE:
+                log_inference(module, result)
+            return result
 
         # Tier 3: Rule-based (always works)
         logger.info("Using rule-based AI fallback (Tier 3)")
-        result = CendolNLPService._fallback_ai_response(prompt, context)
-        log_inference(module, result) if _HAS_METADATA_SERVICE else None
+        result = LLMService._fallback_ai_response(prompt, context)
+        if _HAS_METADATA_SERVICE:
+            log_inference(module, result)
         return result
 
     @staticmethod
@@ -327,74 +325,32 @@ class CendolNLPService:
                 "grounding_sources": web_sources}
 
     @staticmethod
-    def _call_backup_llm(prompt: str, context: str) -> Optional[Dict[str, Any]]:
-        """Backup LLM: Cendol NLP → HuggingFace Mistral. Mengembalikan dict AI metadata."""
-        system_prompt = SYSTEM_PROMPT.format(
-            rag_context=context if context else "Gunakan pengetahuan umum regulasi ekspor Indonesia."
-        )
-
-        answer_text = None
-        model_name = "backup_llm"
-        t_start = time.monotonic()
-
-        # Cendol API (via HuggingFace endpoint jika dikonfigurasi)
-        cendol_key = CENDOL_API_KEY or BACKUP_LLM_API_KEY
-        cendol_url = os.getenv("CENDOL_API_URL", "")
-        if cendol_key and cendol_url:
-            try:
-                headers = {"Authorization": f"Bearer {cendol_key}", "Content-Type": "application/json"}
-                payload = {
-                    "inputs": f"{system_prompt}\n\nPertanyaan: {prompt}\nJawaban:",
-                    "parameters": {"max_new_tokens": 512, "temperature": 0.2}
-                }
-                resp = requests.post(cendol_url, headers=headers, json=payload, timeout=15)
-                resp.raise_for_status()
-                data = resp.json()
-                if isinstance(data, list) and data:
-                    text = data[0].get("generated_text", "")
-                    answer_text = text.split("Jawaban:")[-1].strip() if "Jawaban:" in text else text.strip()
-                    model_name = "cendol-nlp"
-            except Exception as e:
-                logger.warning(f"Cendol API failed: {e}")
-
-        # HuggingFace Mistral fallback
-        if not answer_text:
-            hf_key = os.getenv("HUGGINGFACE_API_KEY") or BACKUP_LLM_API_KEY
-            if hf_key and BACKUP_LLM_PROVIDER == "huggingface":
-                try:
-                    headers = {"Authorization": f"Bearer {hf_key}"}
-                    payload = {
-                        "inputs": f"{system_prompt}\n\nPertanyaan: {prompt}\nJawaban:",
-                        "parameters": {"max_new_tokens": 512, "temperature": 0.2, "return_full_text": False}
-                    }
-                    resp = requests.post(
-                        "https://api-inference.huggingface.co/models/mistralai/Mistral-7B-Instruct-v0.2",
-                        headers=headers, json=payload, timeout=30
-                    )
-                    resp.raise_for_status()
-                    data = resp.json()
-                    if isinstance(data, list) and data:
-                        answer_text = data[0].get("generated_text", "").strip()
-                        model_name = "mistralai/Mistral-7B-Instruct-v0.2"
-                except Exception as e:
-                    logger.warning(f"HuggingFace fallback failed: {e}")
-
-        if not answer_text:
+    def _call_openai(prompt: str, context: str = "", image_base64: str = None,
+                     mime_type: str = "image/jpeg") -> Optional[Dict[str, Any]]:
+        """Tier 2: OpenAI (model hemat) dengan system prompt yang sama. None bila tidak tersedia/gagal."""
+        from app.services import openai_fallback
+        if not openai_fallback.available():
             return None
-
-        response_time_ms = int((time.monotonic() - t_start) * 1000)
+        system = SYSTEM_PROMPT.format(
+            rag_context=context if context else "Tidak ada konteks spesifik. Jangan mengarang nomor regulasi."
+        ).replace("Gunakan fitur Google Search untuk memverifikasi", "Jika tidak yakin, katakan tidak tahu dan sarankan cek")
+        t0 = time.monotonic()
+        images = [{"base64": image_base64, "mime_type": mime_type}] if image_base64 else None
+        text = openai_fallback.complete(prompt, system=system, max_tokens=2500, images=images)
+        if not text:
+            return None
+        ms = int((time.monotonic() - t0) * 1000)
+        steps, clean = extract_thinking_steps(text) if _HAS_METADATA_SERVICE else ([], text)
+        if not clean or len(clean.strip()) < 30:
+            clean = text.replace("<thinking>", "").replace("</thinking>", "").strip()
+        sources = ["OpenAI " + openai_fallback.model_name()] + (["RAG Knowledge Base"] if context else [])
         if _HAS_METADATA_SERVICE:
-            metadata = build_ai_metadata(
-                tier="backup_llm", model=model_name, finish_reason="STOP",
-                response_time_ms=response_time_ms, thinking_steps=[],
-                data_sources=["HuggingFace Inference API"],
-            )
-            return {**metadata, "answer": answer_text}
-
-        return {"answer": answer_text, "ai_tier": "backup_llm",
-                "model_used": model_name, "confidence": 0.62,
-                "thinking_steps": [], "data_sources": [],
-                "response_time_ms": response_time_ms}
+            meta = build_ai_metadata(tier="backup_llm", model=openai_fallback.model_name(), finish_reason="STOP",
+                                     response_time_ms=ms, thinking_steps=steps, data_sources=sources)
+            return {**meta, "answer": clean, "grounding_sources": []}
+        return {"answer": clean, "ai_tier": "backup_llm", "model_used": openai_fallback.model_name(),
+                "confidence": 0.6, "thinking_steps": steps, "data_sources": sources,
+                "response_time_ms": ms, "grounding_sources": []}
 
     @staticmethod
     def _fallback_ai_response(prompt: str, context: str = "") -> Dict[str, Any]:
@@ -402,10 +358,11 @@ class CendolNLPService:
         Rule-based fallback engine — selalu berhasil, tidak pernah crash.
         Menggunakan intent classification untuk memberikan respons relevan.
         """
-        intent = CendolNLPService.classify_intent(prompt)
+        intent = LLMService.classify_intent(prompt)
 
+        answer = None
         if intent == "dry_run":
-            return (
+            answer = (
                 "### 🚚 SIMULASI DRY RUN EKSPOR\n\n"
                 "Berikut adalah gambaran umum rute & checkpoint ekspor dari Indonesia:\n\n"
                 "**1. Gudang UMKM (Origin)**\n"
@@ -431,7 +388,7 @@ class CendolNLPService:
             )
 
         elif intent == "nego_coach":
-            return (
+            answer = (
                 "### 🤝 NEGO COACH: PANDUAN NEGOSIASI\n\n"
                 "**Prinsip Negosiasi Ekspor:**\n"
                 "- Selalu mulai dari harga benchmark UN COMTRADE + margin 15-25%\n"
@@ -449,7 +406,7 @@ class CendolNLPService:
             )
 
         elif intent == "regulation_qa" and context:
-            return (
+            answer = (
                 f"### 📋 REGULASI EKSPOR\n\n"
                 f"Berdasarkan database regulasi NusantaraExport.AI:\n\n"
                 f"{context}\n\n"
@@ -465,8 +422,8 @@ class CendolNLPService:
                 "> ⚠️ Untuk jawaban spesifik produk Anda, aktifkan GEMINI_API_KEY di server .env"
             )
 
-        # General fallback
-        answer = (
+        # General fallback (intent lain / tanpa konteks)
+        answer = answer or (
             "Terima kasih atas pertanyaan Anda! Berikut panduan dasar ekspor UMKM Indonesia:\n\n"
             "**Dokumen Wajib:**\n"
             "1. NIB (Nomor Induk Berusaha) — via [OSS](https://oss.go.id)\n"

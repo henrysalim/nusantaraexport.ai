@@ -7,6 +7,7 @@ Uses Gemini 3.1 Flash Lite to generate commodity- and destination-specific:
 """
 import json
 import logging
+from app.services.openai_fallback import gemini_with_fallback
 import os
 import re
 from typing import Optional
@@ -21,6 +22,7 @@ def _get_gemini_key() -> Optional[str]:
     return key if key else None
 
 
+@gemini_with_fallback(json_mode=True)
 def _call_gemini(prompt: str, max_tokens: int = 1000) -> Optional[str]:
     key = _get_gemini_key()
     if not key:
@@ -78,6 +80,37 @@ Order from most critical to least. Maximum 10 items."""
 
     # Fallback lookup
     return _fallback_docs(dest_code)
+
+
+_DOC_ALIASES = {
+    "nomor induk berusaha": "nib",
+    "certificate of origin": "ska",
+    "surat keterangan asal": "ska",
+    "coo": "ska",
+    "invoice": "commercial invoice",
+    "pemberitahuan ekspor barang": "peb",
+}
+
+
+def _normalize_doc(name: str) -> str:
+    """Lowercase, buang isi kurung & tanda baca, terapkan alias umum."""
+    s = re.sub(r"\([^)]*\)", " ", str(name).lower())
+    s = " ".join(re.sub(r"[^a-z0-9 ]+", " ", s).split())
+    return _DOC_ALIASES.get(s, s)
+
+
+def doc_is_owned(required_doc: str, user_docs: list[str]) -> bool:
+    """
+    True bila dokumen wajib (nama bebas dari Gemini, mis. "NIB (Nomor Induk Berusaha)")
+    sesuai salah satu dokumen milik pengguna (mis. "NIB"): nama ternormalisasi sama,
+    atau salah satunya muncul utuh sebagai frasa di nama yang lain.
+    """
+    req = f" {_normalize_doc(required_doc)} "
+    for d in user_docs or []:
+        u = _normalize_doc(d)
+        if u and (f" {u} " in req or req in f" {u} "):
+            return True
+    return False
 
 
 def _fallback_docs(dest_code: str) -> list[str]:

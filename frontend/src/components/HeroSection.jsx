@@ -78,11 +78,11 @@ export default function HeroSection() {
 
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <Link
-              to="/demo"
+              to="/perjalanan"
               className="btn-primary px-10 py-4 text-lg w-full sm:w-auto justify-center"
-              aria-label="Mulai menggunakan NusantaraExport.AI secara gratis"
+              aria-label="Mulai perjalanan ekspor dengan NusantaraExport.AI secara gratis"
             >
-              Mulai Sekarang — Gratis
+              Mulai Perjalanan Ekspor — Gratis
             </Link>
             <a
               href="#cara-kerja"

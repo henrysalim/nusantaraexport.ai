@@ -7,7 +7,7 @@ import logging
 from urllib.parse import urlparse, unquote, quote_plus
 from dotenv import load_dotenv
 
-load_dotenv(override=True)
+load_dotenv()
 logger = logging.getLogger(__name__)
 
 _is_vercel = bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))

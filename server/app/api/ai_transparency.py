@@ -24,12 +24,24 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 # AI System Card (Model Card)
 # ──────────────────────────────────────────────────────────────────────────────
 
+def _count_regulations() -> Optional[int]:
+    """Jumlah dokumen regulasi yang benar-benar ada di knowledge base (None bila DB offline)."""
+    try:
+        rows = execute_query("SELECT COUNT(*) AS n FROM regulations", fetch=True)
+        return int(rows[0]["n"]) if rows else None
+    except Exception as e:
+        logger.warning(f"Gagal menghitung dokumen regulasi: {e}")
+        return None
+
+
 @router.get("/system-card")
 def get_system_card():
     """
     Mengembalikan AI System Card yang menjawab 8 kriteria evaluasi AI/ML.
     Endpoint ini PUBLIC — tidak memerlukan JWT auth.
     """
+    reg_count = _count_regulations()
+    reg_label = f"{reg_count} dokumen" if reg_count is not None else "Dokumen"
     return {
         "system_name": "NusantaraExport.AI — AI Export Compliance Assistant",
         "version": "3.1.0",
@@ -37,7 +49,7 @@ def get_system_card():
         # 1. Input Model
         "input_spec": {
             "text_prompt": "Pertanyaan bebas user dalam Bahasa Indonesia atau Inggris",
-            "rag_context": "Konteks regulasi dari ChromaDB (optional — di-inject otomatis)",
+            "rag_context": "Konteks regulasi dari knowledge base PostgreSQL (optional — di-inject otomatis)",
             "image": "Foto kemasan produk dalam format base64 (optional — untuk Packaging Checker)",
             "structured_params": [
                 "destination_country (string) — kode negara tujuan ekspor",
@@ -50,9 +62,9 @@ def get_system_card():
         # 2. Sumber Data
         "data_sources": [
             {
-                "name": "ChromaDB RAG Vector Store",
-                "description": "127 dokumen regulasi ekspor Indonesia (INSW, Bea Cukai, Kemendag)",
-                "type": "Vector Database",
+                "name": "Knowledge Base Regulasi (PostgreSQL full-text search)",
+                "description": f"{reg_label} regulasi ekspor Indonesia (INSW, Bea Cukai, Kemendag)",
+                "type": "Full-text search (tsvector)",
                 "update_frequency": "Manual — diperbarui saat regulasi berubah",
             },
             {
@@ -83,7 +95,7 @@ def get_system_card():
 
         # 3. Bagaimana Data Diproses
         "processing_pipeline": {
-            "description": "3-tier AI fallback pipeline untuk ketersediaan tinggi",
+            "description": "3-tier AI fallback pipeline (Gemini → OpenAI → rule-based) untuk ketersediaan tinggi",
             "tiers": [
                 {
                     "tier": 1,
@@ -106,16 +118,16 @@ def get_system_card():
                 },
                 {
                     "tier": 2,
-                    "name": "Backup LLM (Cendol NLP / HuggingFace Mistral)",
-                    "model": "mistralai/Mistral-7B-Instruct-v0.2",
-                    "trigger": "Dipanggil jika Tier 1 timeout/rate-limit/error",
-                    "config": {"temperature": 0.2, "max_new_tokens": 512},
+                    "name": "OpenAI (model hemat, cadangan)",
+                    "model": os.getenv("OPENAI_MODEL") or "gpt-5-mini",
+                    "trigger": "Dipanggil jika Gemini gagal (429 kuota, 5xx, timeout); aktif bila OPENAI_API_KEY diset",
+                    "config": {"system_prompt": "sama dengan Tier 1", "google_search": False},
                 },
                 {
                     "tier": 3,
                     "name": "Rule-based Engine",
                     "model": "rule-based-engine",
-                    "trigger": "Dipanggil jika Tier 1 dan Tier 2 gagal — selalu berhasil",
+                    "trigger": "Dipanggil jika Gemini dan OpenAI gagal — selalu berhasil",
                     "config": "Template statis berbasis intent classification",
                 },
             ],
@@ -161,7 +173,7 @@ def get_system_card():
         # 6. Metrik Performa (lihat /metrics endpoint untuk data real-time)
         "performance_metrics": {
             "primary_metrics": [
-                "Tier distribution (% Gemini Flash vs Backup LLM vs Rule-based)",
+                "Tier distribution (% Gemini vs OpenAI vs Rule-based)",
                 "Average response latency (ms) per modul",
                 "Average confidence score per modul",
                 "User feedback rate (% helpful vs wrong)",
@@ -193,10 +205,10 @@ def get_system_card():
         # 8. Keterbatasan
         "limitations": [
             "Knowledge cutoff model Gemini — data harga komoditas dan regulasi mungkin tidak up-to-date",
-            "Quota Gemini API (gratis) — dapat fallback ke Backup LLM atau Rule-based saat rate limit",
+            "Quota Gemini API — dapat fallback ke model Gemini cadangan atau Rule-based saat rate limit",
             "Hallucination risk: meskipun ada guardrail, Gemini dapat membuat data yang terdengar masuk akal namun tidak akurat",
             "Packaging Checker Vision: akurasi bergantung pada kualitas foto yang diupload user",
-            "RAG ChromaDB: hanya mencakup 127 dokumen regulasi — pertanyaan di luar cakupan ini dijawab dari general knowledge",
+            f"Knowledge base RAG hanya mencakup {reg_label.lower()} regulasi — pertanyaan di luar cakupan ini dijawab dari Google Search grounding atau pengetahuan umum model",
             "Bahasa: dioptimalkan untuk Bahasa Indonesia; pertanyaan dalam bahasa daerah atau slang mungkin kurang akurat",
         ],
 
@@ -276,3 +288,17 @@ def submit_feedback(req: FeedbackRequest):
     except Exception as e:
         logger.warning(f"Feedback submit failed: {e}")
         return {"status": "ok", "message": "Feedback diterima (mode offline)."}
+
+
+@router.get("/eval")
+def get_eval_results():
+    """Hasil evaluasi AI terbaru (server/eval/results.json, dihasilkan oleh `python -m eval.run_eval`). PUBLIC."""
+    from pathlib import Path
+    import json as _json
+    p = Path(__file__).resolve().parents[2] / "eval" / "results.json"
+    if not p.exists():
+        return {"available": False, "message": "Evaluasi belum dijalankan."}
+    data = _json.loads(p.read_text(encoding="utf-8"))
+    for sec in data.get("sections", {}).values():
+        sec["failures_count"] = len(sec.get("failures", []))
+    return {"available": True, **data}
