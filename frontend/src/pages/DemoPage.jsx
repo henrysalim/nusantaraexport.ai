@@ -4,7 +4,7 @@
  * Chatbot tab menggunakan token tracking dari SubscriptionContext.
  */
 import { useState } from 'react'
-import { Mic, FileText, Camera, TrendingUp, Tag, ClipboardCheck, Bell, Handshake, CalendarDays, AlertOctagon, Lock, Zap, Crown, Star } from 'lucide-react'
+import { Bot, ScanLine, Mic, FileText, Camera, TrendingUp, Tag, ClipboardCheck, Bell, Handshake, CalendarDays, AlertOctagon, Lock, Zap, Crown, Star } from 'lucide-react'
 import VoiceDemoSection from '../components/VoiceDemoSection'
 import DocumentGenerator from '../components/DocumentGenerator'
 import MarketAnalysisCard from '../components/MarketAnalysisCard'
@@ -15,6 +15,8 @@ import RegulatoryAlerts from '../components/RegulatoryAlerts'
 import NegoCoach from '../components/NegoCoach'
 import SmartExportCalendar from '../components/SmartExportCalendar'
 import PostExportSolver from '../components/PostExportSolver'
+import ExportAgentPanel from '../components/ExportAgentPanel'
+import PhotoAnalyzer from '../components/PhotoAnalyzer'
 import ProtectedFeature from '../components/ProtectedFeature'
 import UpgradeModal from '../components/UpgradeModal'
 import { useSubscription, TIERS, TOKEN_QUOTA } from '../context/SubscriptionContext'
@@ -22,6 +24,8 @@ import { Link } from 'react-router-dom'
 
 // ── Definisi Tab dengan featureKey ────────────────────────────────────────────
 const TABS = [
+  { key: 'agent',     label: 'Export Agent',   icon: <Bot size={18} />,          desc: 'Rencana ekspor otomatis',   featureKey: 'agent',     isNew: true },
+  { key: 'photo',     label: 'Foto Produk',    icon: <ScanLine size={18} />,     desc: 'HS Code & konsep kemasan',  featureKey: 'photo',     isNew: true },
   { key: 'assistant', label: 'Konsultasi AI',  icon: <Mic size={18} />,          desc: 'Tanya regulasi & biaya',    featureKey: 'chatbot' },
   { key: 'market',    label: 'Peluang Pasar',  icon: <TrendingUp size={18} />,   desc: 'Analisis data COMTRADE',    featureKey: 'market' },
   { key: 'docs',      label: 'Buat Dokumen',   icon: <FileText size={18} />,     desc: '9 dokumen ekspor',          featureKey: 'docs' },
@@ -70,7 +74,7 @@ function TokenMeter({ tokensUsed, tokenQuota, tier }) {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 export default function DemoPage() {
-  const [activeTab, setActiveTab]       = useState('assistant')
+  const [activeTab, setActiveTab]       = useState('agent')
   const [upgradeModal, setUpgradeModal] = useState(null) // { featureKey, featureLabel }
   const { tier, canAccess, tokensUsed, tokenQuota } = useSubscription()
 
@@ -85,6 +89,16 @@ export default function DemoPage() {
 
   const renderContent = () => {
     switch (activeTab) {
+      case 'photo': return (
+        <ProtectedFeature featureKey="photo">
+          <PhotoAnalyzer />
+        </ProtectedFeature>
+      )
+      case 'agent': return (
+        <ProtectedFeature featureKey="agent">
+          <ExportAgentPanel onNavigate={setActiveTab} />
+        </ProtectedFeature>
+      )
       case 'assistant': return (
         <ProtectedFeature featureKey="chatbot">
           <VoiceDemoSection />

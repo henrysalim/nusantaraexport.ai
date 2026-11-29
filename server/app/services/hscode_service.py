@@ -1,9 +1,11 @@
 """
 HS Code Service — Real-time AI classification & FTA tariff preferentials logic.
-Uses gemini-3.0-flash-lite for WCO 6-digit classification and dynamic FTA rate generation.
+Uses Gemini for WCO 6-digit classification; local keyword fallback when Gemini is unavailable.
+Gemini-generated (non-database) records are labelled as unverified AI estimates.
 """
 import json
 import logging
+from app.services.openai_fallback import gemini_with_fallback
 import os
 import re
 from pathlib import Path
@@ -29,6 +31,27 @@ def _load_hs_code_db() -> dict:
     return _hs_code_db
 
 
+_STOPWORDS = {"dan", "untuk", "the", "of", "non", "dengan", "yang", "atau", "utuh", "mentah", "kering"}
+
+
+def _keyword_match(product_name: str, db: dict) -> Optional[str]:
+    """
+    Cocokkan nama produk ke entri hs_code_db.json lewat irisan kata (tanpa AI).
+    Dipakai saat Gemini tidak tersedia. Return kunci 6 digit atau None.
+    Seri: entri pertama di urutan DB yang menang (deterministik).
+    """
+    words = {w for w in re.findall(r"[a-z]+", product_name.lower()) if len(w) > 2 and w not in _STOPWORDS}
+    best, best_score = None, 0
+    for key, info in db.items():
+        entry_words = {w for w in re.findall(r"[a-z]+", info.get("product", "").lower())
+                       if len(w) > 2 and w not in _STOPWORDS}
+        score = len(words & entry_words)
+        if score > best_score:
+            best, best_score = key, score
+    return best
+
+
+@gemini_with_fallback(json_mode=True, parse_json=True)
 def _call_gemini_json(prompt: str) -> Optional[dict]:
     """Call gemini-3.0-flash-lite expecting a JSON response."""
     gemini_key = os.getenv("GEMINI_API_KEY")
@@ -97,6 +120,14 @@ Respond ONLY with valid JSON."""
         hscode_6 = str(classification.get("hs_code_6_digit", "")).replace(".", "").strip()
         hscode_6 = re.sub(r"\D", "", hscode_6)[:6]
 
+    # ── Step 1b: Gemini tidak tersedia → cocokkan kata kunci ke DB lokal ──
+    keyword_hit = False
+    if not hscode_6:
+        hscode_6 = _keyword_match(product_name, db) or ""
+        keyword_hit = bool(hscode_6)
+        if keyword_hit:
+            logger.info(f"HS Code Lookup: Gemini unavailable, keyword match → {hscode_6}")
+
     # ── Step 2: Local Database Lookup ──
     if hscode_6 and hscode_6 in db:
         logger.info(f"HS Code Lookup: Hit database for 6-digit prefix: {hscode_6}")
@@ -111,8 +142,14 @@ Respond ONLY with valid JSON."""
             "fta_results": record["fta_results"],
             "best_fta": record["best_fta"],
             "best_saving": record["best_saving"],
-            "reason": classification.get("reason", "Klasifikasi terverifikasi sistem."),
-            "data_source": "Indonesia Customs Database (Verifikasi Preferensial)"
+            "reason": (
+                "Dicocokkan lewat kata kunci karena AI tidak tersedia — pastikan jenis produk sesuai."
+                if keyword_hit else (classification or {}).get("reason", "Klasifikasi terverifikasi sistem.")
+            ),
+            "data_source": (
+                "hs_code_db.json (kecocokan kata kunci, perlu verifikasi)"
+                if keyword_hit else "Indonesia Customs Database (Verifikasi Preferensial)"
+            ),
         }
 
     # ── Step 3: Dynamic AI Fallback (Gemini-generated record) ──
@@ -158,7 +195,8 @@ Respond ONLY with valid JSON."""
         required_keys = ["product", "hs_code", "description", "chapter", "mfn_tariff", "fta_results", "best_fta", "best_saving"]
         if all(k in dynamic_record for k in required_keys):
             dynamic_record["reason"] = classification.get("reason", "Hasil klasifikasi dinamis AI.") if classification else "Klasifikasi otomatis AI."
-            dynamic_record["data_source"] = "NusantaraExport.AI Real-Time Tariff Estimator"
+            # Kode & tarif di sini DIBUAT oleh Gemini, bukan dari database resmi → wajib diberi label jujur.
+            dynamic_record["data_source"] = "Estimasi AI (Gemini) — belum terverifikasi, cek BTKI/INSW"
             return dynamic_record
 
     # ── Step 4: True Hardcoded Fallback (in case API is completely offline/fails) ──

@@ -1,7 +1,8 @@
 services:
   # PostgreSQL for UMKM Profiles & Core Relational Data
   db:
-    image: postgres:16
+    # pgvector/pgvector:pg16 = PostgreSQL 16 + ekstensi vector (dibutuhkan 001/003 & matchmaking)
+    image: pgvector/pgvector:pg16
     container_name: nusantaraexport_db
     env_file:
       - ../.env
@@ -16,7 +17,7 @@ services:
       # Automated schema initialization
       - ../database/schema:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U nusantaraexport -d nusantaraexport_ai"]
       interval: 10s
       timeout: 5s
       retries: 5

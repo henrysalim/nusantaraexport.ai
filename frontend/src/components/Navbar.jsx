@@ -11,6 +11,8 @@ const navLinks = [
     dropdownItems: [
       { href: "/komunitas", label: "Komunitas" },
       { href: "/marketplace", label: "Marketplace" },
+      { href: "/katalog", label: "Katalog Buyer (EN)" },
+      { href: "/rfq", label: "RFQ & Inbox" },
     ],
   },
   { href: "/langganan", label: "Langganan" },

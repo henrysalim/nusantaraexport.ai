@@ -1226,4 +1226,52 @@ def generate_doc(doc_type: str, data: dict) -> str:
         raise ValueError(f"Unknown doc_type: {doc_type}")
     prefix = doc_type.replace("-", "_")
     filename = _auto_filename(prefix)
-    return fn(data, filename)
+    # Draft dari DB berisi kolom NULL; buang agar default `data.get(key, default)`
+    # di tiap template berlaku (None akan membuat ReportLab crash).
+    clean = {k: v for k, v in (data or {}).items() if v is not None}
+    return fn(clean, filename)
+
+
+# ─────────────────────────────────────────────────────────────────
+# Konsep kemasan ideal (Prompt 2)
+# ─────────────────────────────────────────────────────────────────
+def generate_packaging_concept_pdf(concept: dict, image_paths: list) -> str:
+    """PDF spesifikasi kemasan + checklist + mockup. concept = respons /packaging-concept."""
+    from reportlab.lib.utils import ImageReader
+    fp = _filepath(_auto_filename("konsep_kemasan"))
+    doc = SimpleDocTemplate(fp, pagesize=A4, leftMargin=15*mm, rightMargin=15*mm,
+                            topMargin=15*mm, bottomMargin=15*mm)
+    base = getSampleStyleSheet()
+    h = ParagraphStyle("h", parent=base["Heading2"], textColor=ACCENT)
+    p = ParagraphStyle("p", parent=base["BodyText"], fontSize=9, leading=12)
+    warn = ParagraphStyle("w", parent=p, textColor=colors.HexColor("#B45309"), fontName="Helvetica-Bold")
+    spec = concept.get("spec", {})
+    c = [Paragraph(f"Konsep Kemasan Ekspor — {spec.get('product_name', '')}", base["Title"]),
+         Paragraph(f"Negara tujuan: {concept.get('destination_name', '')}", p),
+         Paragraph(concept.get("disclaimer", ""), warn), Spacer(1, 6)]
+    rows = [["Jenis kemasan", spec.get("packaging_type", "")], ["Bahan", spec.get("material", "")],
+            ["Berat bersih", spec.get("net_weight", "")], ["Bahasa label", spec.get("label_language", "")]]
+    t = Table(rows, colWidths=[45*mm, 135*mm])
+    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, GREY), ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                           ("BACKGROUND", (0, 0), (0, -1), ACCENT_LIGHT)]))
+    c += [t, Spacer(1, 8), Paragraph("Elemen label (teks yang benar)", h)]
+    el_rows = [["Elemen", "Teks", "Alasan / sumber"]] + [
+        [Paragraph(e.get("element", ""), p), Paragraph(e.get("text", ""), p),
+         Paragraph(f"{e.get('reason', '')} <i>({e.get('source', '')})</i>", p)]
+        for e in spec.get("label_elements", [])]
+    t = Table(el_rows, colWidths=[40*mm, 60*mm, 80*mm], repeatRows=1)
+    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, GREY), ("BACKGROUND", (0, 0), (-1, 0), ACCENT),
+                           ("TEXTCOLOR", (0, 0), (-1, 0), WHITE), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    c += [t, Spacer(1, 8), Paragraph("Checklist kepatuhan", h)]
+    for item in concept.get("checklist", []):
+        mark = "[OK]" if item.get("covered") else "[KURANG]"
+        c.append(Paragraph(f"{mark} {item.get('item')} <i>({item.get('regulation_ref') or '-'})</i>", p))
+    for path in image_paths:
+        try:
+            iw, ih = ImageReader(path).getSize()
+            w = 90*mm
+            c += [Spacer(1, 8), RLImage(path, width=w, height=w * ih / iw)]
+        except Exception:
+            continue
+    doc.build(c)
+    return fp

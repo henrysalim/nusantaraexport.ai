@@ -231,8 +231,15 @@ Respond ONLY with valid JSON. No markdown, no explanation outside JSON."""
         return detections
 
     except Exception as e:
-        logger.warning(f"Gemini Vision analysis failed: {e}")
-        return None
+        logger.warning(f"Gemini Vision analysis failed: {type(e).__name__}; mencoba OpenAI fallback")
+        from app.services import openai_fallback
+        text = openai_fallback.complete(prompt, json_mode=True, max_tokens=1500, images=[
+            {"base64": i.get("base64", ""), "mime_type": i.get("mime_type", "image/jpeg")}
+            for i in images if i.get("base64")])
+        try:
+            return json.loads(text) if text else None
+        except Exception:
+            return None
 
 
 # ──────────────────────────────────────────────────────

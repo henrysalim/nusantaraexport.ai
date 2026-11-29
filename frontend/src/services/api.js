@@ -241,4 +241,95 @@ export const deleteDocDraft = (docId) =>
 export const generateDocPDF = (docType, docId) =>
   api.post(`/api/docs/generate/${docType}?doc_id=${docId}`, {}, { responseType: 'blob' });
 
+// --- Vision: foto produk & konsep kemasan ---
+export const analyzeProductPhoto = (formData) =>
+  api.post('/api/vision/analyze', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 });
+
+export const createPackagingConcept = (body) =>
+  api.post('/api/vision/packaging-concept', body, { timeout: 180000 });
+
+export const downloadPackagingConceptPDF = (conceptId) =>
+  api.get(`/api/vision/packaging-concept/${conceptId}/pdf`, { responseType: 'blob' });
+
+export const conceptImageUrl = (path) => `${API_BASE_URL}${path}`;
+
+// --- Katalog publik, RFQ, Badge, Matchmaking ---
+export const getCatalog = (params = {}) => api.get('/api/catalog', { params });
+export const getCatalogItem = (id) => api.get(`/api/catalog/${id}`);
+export const createRFQ = (body) => api.post('/api/rfq', body);
+export const getMyRFQs = () => api.get('/api/rfq/mine');
+export const getRFQInbox = () => api.get('/api/rfq/inbox');
+export const getRFQ = (id) => api.get(`/api/rfq/${id}`);
+export const postRFQMessage = (id, body) => api.post(`/api/rfq/${id}/messages`, { body });
+export const createRFQDraft = (id) => api.post(`/api/rfq/${id}/ai-draft`, {}, { timeout: 120000 });
+export const sendRFQDraft = (id, messageId, body) => api.post(`/api/rfq/${id}/messages/${messageId}/send`, { body });
+export const updateRFQStatus = (id, status) => api.patch(`/api/rfq/${id}/status`, { status });
+export const issueBadge = (body) => api.post('/api/badges/issue', body, { timeout: 120000 });
+export const verifyBadge = (id) => api.get(`/api/badges/verify/${id}`);
+export const badgeQrUrl = (id) => `${API_BASE_URL}/api/badges/${id}/qr.png`;
+export const getMyProducts = () => api.get('/api/match/my-products');
+export const getBuyersForProduct = (productId) => api.get('/api/match/buyers-for-product', { params: { product_id: productId } });
+export const getProductsForBuyer = () => api.get('/api/match/products-for-buyer');
+
+// --- Export Agent (Server-Sent Events) ---
+// axios tidak mendukung streaming di browser, jadi endpoint SSE memakai fetch,
+// dengan token & refresh yang sama seperti interceptor di atas.
+async function _freshAccessToken() {
+  let token = localStorage.getItem('ne_access_token');
+  if (token && _isTokenExpiredOrSoon(token, 60)) {
+    try { token = await _proactiveRefresh(); } catch { token = null; }
+  }
+  return token;
+}
+
+/**
+ * Jalankan Export Agent dan terima event live.
+ * @param {object} body     {task, product?, destination?, quantity_kg?, owned_documents?}
+ * @param {(evt: {event: string, data: object}) => void} onEvent
+ * @param {AbortSignal} [signal]
+ */
+export async function runExportAgentStream(body, onEvent, signal) {
+  const token = await _freshAccessToken();
+  const res = await fetch(`${API_BASE_URL}/api/agent/run?stream=true`, {
+    method: 'POST',
+    credentials: 'include',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok || !res.body) {
+    const err = new Error(res.status === 401 ? 'Silakan login terlebih dahulu.'
+      : res.status === 429 ? 'Terlalu banyak permintaan. Coba lagi sebentar lagi.'
+      : 'Agen gagal dijalankan.');
+    err.status = res.status;
+    throw err;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buffer.indexOf('\n\n')) !== -1) {
+      const chunk = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      let event = 'message';
+      let data = '';
+      for (const line of chunk.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+      if (data) {
+        try { onEvent({ event, data: JSON.parse(data) }); } catch { /* abaikan chunk rusak */ }
+      }
+    }
+  }
+}
+
 export default api;

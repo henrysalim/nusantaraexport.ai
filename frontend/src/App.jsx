@@ -17,6 +17,9 @@ import MarketplacePage from "./pages/MarketplacePage";
 import FloatingChatButtons from "./components/FloatingChatButtons";
 import PartnershipPage from "./pages/PartnershipPage";
 import PricingPage from "./pages/PricingPage";
+import CatalogPage, { CatalogDetailPage } from "./pages/CatalogPage";
+import RFQPage from "./pages/RFQPage";
+import VerifyBadgePage from "./pages/VerifyBadgePage";
 
 function AppContent() {
   const location = useLocation();
@@ -55,6 +58,14 @@ function AppContent() {
           <Route path="/marketplace" element={<MarketplacePage />} />
           <Route path="/kemitraan" element={<PartnershipPage />} />
           <Route path="/langganan" element={<PricingPage />} />
+          <Route path="/katalog" element={<CatalogPage />} />
+          <Route path="/katalog/:id" element={<CatalogDetailPage />} />
+          <Route path="/verifikasi/:id" element={<VerifyBadgePage />} />
+          <Route path="/rfq" element={
+            <ProtectedRoute>
+              <RFQPage />
+            </ProtectedRoute>
+          } />
         </Routes>
       </main>
       <Footer />

@@ -169,52 +169,49 @@ def bootstrap_regulations():
             conn.close()
 
 
-def query_regulations(query_text: str, n_results: int = 3) -> str:
+def search_regulations(query_text: str, n_results: int = 3) -> List[dict]:
     """
-    Cari regulasi relevan via PostgreSQL full-text search.
-    Return: string konteks untuk system prompt Gemini.
+    Cari regulasi relevan via PostgreSQL full-text search (fallback ILIKE).
+    Return: list of {"text", "source", "category", "rank"}; [] bila DB offline / tidak ada hasil.
+    Dipakai Export Agent agar sitasi berasal dari hasil pencarian nyata.
     """
     from app.config.db_config import get_db_connection
     conn = get_db_connection()
     if not conn:
-        return ""
+        return []
 
     cur = None
+    results = []
     try:
         from psycopg2.extras import RealDictCursor
         cur = conn.cursor(cursor_factory=RealDictCursor)
 
-        # Ekstrak kata kunci dari query untuk full-text search
-        # Bersihkan dan buat tsquery
         keywords = " | ".join(
-            w for w in query_text.replace(",", " ").replace("?", " ").split()
-            if len(w) > 2
+            w for w in query_text.replace(",", " ").replace("?", " ").replace("'", " ").split()
+            if len(w) > 2 and w.isalnum()
         )
 
-        if not keywords:
-            return ""
+        if keywords:
+            for lang_config in ["indonesian", "simple"]:
+                try:
+                    cur.execute(
+                        """
+                        SELECT text, source, category,
+                               ts_rank(search_vector, to_tsquery(%s, %s)) AS rank
+                        FROM regulations
+                        WHERE search_vector @@ to_tsquery(%s, %s)
+                        ORDER BY rank DESC
+                        LIMIT %s
+                        """,
+                        (lang_config, keywords, lang_config, keywords, n_results)
+                    )
+                    results = cur.fetchall()
+                    if results:
+                        break
+                except Exception:
+                    conn.rollback()
+                    continue
 
-        # Coba indonesian config dulu, fallback ke simple
-        for lang_config in ["indonesian", "simple"]:
-            try:
-                cur.execute(
-                    """
-                    SELECT text, source, category,
-                           ts_rank(search_vector, to_tsquery(%s, %s)) AS rank
-                    FROM regulations
-                    WHERE search_vector @@ to_tsquery(%s, %s)
-                    ORDER BY rank DESC
-                    LIMIT %s
-                    """,
-                    (lang_config, keywords, lang_config, keywords, n_results)
-                )
-                results = cur.fetchall()
-                if results:
-                    break
-            except Exception:
-                continue
-
-        # Fallback: ILIKE jika full-text tidak ada hasil
         if not results:
             search_term = f"%{query_text[:50]}%"
             cur.execute(
@@ -228,17 +225,26 @@ def query_regulations(query_text: str, n_results: int = 3) -> str:
             )
             results = cur.fetchall()
 
-        if not results:
-            return ""
-
-        context_parts = [f"[{r['source']}] {r['text']}" for r in results]
-        return "\n\n".join(context_parts)
+        return [
+            {"text": r["text"], "source": r["source"], "category": r["category"],
+             "rank": round(float(r["rank"] or 0), 4)}
+            for r in results or []
+        ]
 
     except Exception as e:
-        logger.error(f"query_regulations error: {e}")
-        return ""
+        logger.error(f"search_regulations error: {e}")
+        return []
     finally:
         if cur:
             cur.close()
         if conn:
             conn.close()
+
+
+def query_regulations(query_text: str, n_results: int = 3) -> str:
+    """
+    Cari regulasi relevan via PostgreSQL full-text search.
+    Return: string konteks untuk system prompt Gemini.
+    """
+    results = search_regulations(query_text, n_results)
+    return "\n\n".join(f"[{r['source']}] {r['text']}" for r in results)

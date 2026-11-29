@@ -105,8 +105,8 @@ export function AuthProvider({ children }) {
   }
 
   // ── Register
-  const register = async (full_name, email, password) => {
-    const res = await api.post('/api/auth/register', { full_name, email, password })
+  const register = async (full_name, email, password, role = 'umkm') => {
+    const res = await api.post('/api/auth/register', { full_name, email, password, role })
     if (res.data?.user) {
       setUser(res.data.user)
       setSessionExpired(false)

@@ -5,6 +5,7 @@ based on the commodity type and destination country.
 """
 import json
 import logging
+from app.services.openai_fallback import gemini_with_fallback
 import os
 import re
 from typing import Optional
@@ -19,6 +20,7 @@ def _get_gemini_key() -> Optional[str]:
     return key if key else None
 
 
+@gemini_with_fallback(json_mode=True)
 def _call_gemini(prompt: str, max_tokens: int = 1500) -> Optional[str]:
     key = _get_gemini_key()
     if not key:

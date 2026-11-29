@@ -1,6 +1,6 @@
 """
 Chatbot RAG Route — Main AI assistant endpoint.
-Orchestrates dialog, intent detection, RAG retrieval, and CendolNLP response generation.
+Orchestrates dialog, intent detection, RAG retrieval, and Gemini response generation (LLMService).
 Supports all modules: Dry Run, Nego Coach, Smart Calendar, Post-Export Solver, and general QA.
 """
 from fastapi import APIRouter, HTTPException, Depends
@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 from app.middleware import get_current_user, get_optional_user
 from app.services.rag_service import query_regulations, generate_rag_response
-from app.services.cendol_service import CendolNLPService
+from app.services.llm_service import LLMService
 import logging
 
 logger = logging.getLogger(__name__)
@@ -35,22 +35,22 @@ def process_chat(req: ChatRequest, current_user: dict = Depends(get_optional_use
     """
     Main chatbot endpoint. Processes user messages through:
     1. Intent classification
-    2. RAG context retrieval from ChromaDB
-    3. Response generation via CendolNLP (with fallback)
+    2. RAG context retrieval (PostgreSQL full-text search)
+    3. Response generation via LLMService (Gemini → rule-based)
     4. Returns AI transparency metadata alongside the answer
     """
     try:
         user_message = req.message
 
         # 1. Classify intent
-        intent = CendolNLPService.classify_intent(user_message)
+        intent = LLMService.classify_intent(user_message)
 
         # 2. Retrieve local RAG context
         from app.services.vector_store import query_regulations
         rag_context = query_regulations(user_message)
 
         # 3. Generate response with RAG + Live Search Grounding
-        result = CendolNLPService.generate_response(
+        result = LLMService.generate_response(
             user_message, context=rag_context, module="chat"
         )
 

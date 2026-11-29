@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from typing import Set
 
 from app.services.fonnte_service import send_whatsapp_message
-from app.services.cendol_service import CendolNLPService
+from app.services.llm_service import LLMService
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -242,7 +242,7 @@ async def receive_fonnte_message(request: Request):
         else:
             try:
                 logger.info(f"🤖 Memproses Gemini untuk {clean_sender}...")
-                ai_res = CendolNLPService.generate_response(message, context="")
+                ai_res = LLMService.generate_response(message, context="")
                 ai_reply = ai_res.get("answer", "") if isinstance(ai_res, dict) else str(ai_res)
                 if "selesai" not in ai_reply.lower():
                     ai_reply += "\n\n💡 _(Ketik `selesai` untuk mengakhiri sesi bot)_"

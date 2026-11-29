@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 from app.middleware import get_current_user
-from app.services.cendol_service import CendolNLPService
+from app.services.llm_service import LLMService
 from app.services.packaging_service import (
     build_checklist,
     analyze_packaging_image,

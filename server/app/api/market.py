@@ -17,7 +17,7 @@ from app.services.comtrade_service import (
     fetch_market_analysis,
     fetch_fallback_analysis,
 )
-from app.services.cendol_service import CendolNLPService
+from app.services.llm_service import LLMService
 import logging
 import time
 
@@ -173,7 +173,7 @@ def _generate_ai_summary(
         f"3. **Langkah Konkret UMKM**: Rekomendasi 2 tindakan praktis untuk pengusaha UMKM."
     )
 
-    ai_result = CendolNLPService.generate_response(prompt, context="")
+    ai_result = LLMService.generate_response(prompt, context="")
 
     # generate_response now returns a dict — extract the answer text
     ai_text = ai_result.get("answer", "") if isinstance(ai_result, dict) else str(ai_result)

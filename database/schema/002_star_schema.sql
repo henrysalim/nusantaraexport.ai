@@ -19,8 +19,8 @@ CREATE TABLE IF NOT EXISTS dim_time (
     is_weekend    BOOLEAN     DEFAULT FALSE
 );
 
-CREATE INDEX idx_dim_time_date ON dim_time (full_date);
-CREATE INDEX idx_dim_time_year_month ON dim_time (year, month);
+CREATE INDEX IF NOT EXISTS idx_dim_time_date ON dim_time (full_date);
+CREATE INDEX IF NOT EXISTS idx_dim_time_year_month ON dim_time (year, month);
 
 -- Dimensi Negara
 CREATE TABLE IF NOT EXISTS dim_country (
@@ -33,8 +33,8 @@ CREATE TABLE IF NOT EXISTS dim_country (
     created_at       TIMESTAMPTZ  DEFAULT NOW()
 );
 
-CREATE INDEX idx_dim_country_code ON dim_country (country_code);
-CREATE INDEX idx_dim_country_region ON dim_country (region);
+CREATE INDEX IF NOT EXISTS idx_dim_country_code ON dim_country (country_code);
+CREATE INDEX IF NOT EXISTS idx_dim_country_region ON dim_country (region);
 
 -- Dimensi Komoditas
 CREATE TABLE IF NOT EXISTS dim_commodity (
@@ -48,8 +48,8 @@ CREATE TABLE IF NOT EXISTS dim_commodity (
     updated_at      TIMESTAMPTZ  DEFAULT NOW()
 );
 
-CREATE INDEX idx_dim_commodity_hs ON dim_commodity (hs_code);
-CREATE INDEX idx_dim_commodity_category ON dim_commodity (category);
+CREATE INDEX IF NOT EXISTS idx_dim_commodity_hs ON dim_commodity (hs_code);
+CREATE INDEX IF NOT EXISTS idx_dim_commodity_category ON dim_commodity (category);
 
 -- Dimensi UMKM
 CREATE TABLE IF NOT EXISTS dim_umkm (
@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS dim_umkm (
     updated_at     TIMESTAMPTZ  DEFAULT NOW()
 );
 
-CREATE INDEX idx_dim_umkm_province ON dim_umkm (province);
+CREATE INDEX IF NOT EXISTS idx_dim_umkm_province ON dim_umkm (province);
 
 -- ===================
 -- FACT TABLES
@@ -85,9 +85,9 @@ CREATE TABLE IF NOT EXISTS fact_global_price (
     scraped_at        TIMESTAMPTZ  DEFAULT NOW()
 );
 
-CREATE INDEX idx_fact_global_price_commodity ON fact_global_price (commodity_id);
-CREATE INDEX idx_fact_global_price_country ON fact_global_price (country_id);
-CREATE INDEX idx_fact_global_price_time ON fact_global_price (time_id);
+CREATE INDEX IF NOT EXISTS idx_fact_global_price_commodity ON fact_global_price (commodity_id);
+CREATE INDEX IF NOT EXISTS idx_fact_global_price_country ON fact_global_price (country_id);
+CREATE INDEX IF NOT EXISTS idx_fact_global_price_time ON fact_global_price (time_id);
 
 -- Fakta HPP UMKM (Harga Pokok Produksi)
 CREATE TABLE IF NOT EXISTS fact_umkm_hpp (
@@ -101,8 +101,8 @@ CREATE TABLE IF NOT EXISTS fact_umkm_hpp (
     created_at             TIMESTAMPTZ  DEFAULT NOW()
 );
 
-CREATE INDEX idx_fact_umkm_hpp_commodity ON fact_umkm_hpp (commodity_id);
-CREATE INDEX idx_fact_umkm_hpp_umkm ON fact_umkm_hpp (umkm_id);
+CREATE INDEX IF NOT EXISTS idx_fact_umkm_hpp_commodity ON fact_umkm_hpp (commodity_id);
+CREATE INDEX IF NOT EXISTS idx_fact_umkm_hpp_umkm ON fact_umkm_hpp (umkm_id);
 
 -- Fakta Tren Ekspor (data BPS/Kemendag)
 CREATE TABLE IF NOT EXISTS fact_export_trend (
@@ -117,8 +117,8 @@ CREATE TABLE IF NOT EXISTS fact_export_trend (
     created_at        TIMESTAMPTZ  DEFAULT NOW()
 );
 
-CREATE INDEX idx_fact_export_trend_commodity ON fact_export_trend (commodity_id);
-CREATE INDEX idx_fact_export_trend_country ON fact_export_trend (country_id);
+CREATE INDEX IF NOT EXISTS idx_fact_export_trend_commodity ON fact_export_trend (commodity_id);
+CREATE INDEX IF NOT EXISTS idx_fact_export_trend_country ON fact_export_trend (country_id);
 
 -- Fakta Skor Market Gap (hasil analisis AI)
 CREATE TABLE IF NOT EXISTS fact_market_gap_score (
@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS fact_market_gap_score (
     calculated_at         TIMESTAMPTZ  DEFAULT NOW()
 );
 
-CREATE INDEX idx_fact_market_gap_commodity ON fact_market_gap_score (commodity_id);
-CREATE INDEX idx_fact_market_gap_country ON fact_market_gap_score (country_id);
-CREATE INDEX idx_fact_market_gap_umkm ON fact_market_gap_score (umkm_id);
-CREATE INDEX idx_fact_market_gap_score_val ON fact_market_gap_score (gap_score DESC);
+CREATE INDEX IF NOT EXISTS idx_fact_market_gap_commodity ON fact_market_gap_score (commodity_id);
+CREATE INDEX IF NOT EXISTS idx_fact_market_gap_country ON fact_market_gap_score (country_id);
+CREATE INDEX IF NOT EXISTS idx_fact_market_gap_umkm ON fact_market_gap_score (umkm_id);
+CREATE INDEX IF NOT EXISTS idx_fact_market_gap_score_val ON fact_market_gap_score (gap_score DESC);

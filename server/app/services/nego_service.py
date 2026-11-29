@@ -5,6 +5,7 @@ professional counter-offer emails for Indonesian MSE exporters.
 """
 import json
 import logging
+from app.services.openai_fallback import gemini_with_fallback
 import os
 import re
 from typing import Optional
@@ -19,6 +20,7 @@ def _get_gemini_key() -> Optional[str]:
     return key if key else None
 
 
+@gemini_with_fallback(json_mode=False)
 def _call_gemini(prompt: str, max_tokens: int = 600, json_mode: bool = False) -> Optional[str]:
     """Low-level Gemini REST call. Returns raw text or None on failure."""
     key = _get_gemini_key()

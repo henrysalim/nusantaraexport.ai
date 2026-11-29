@@ -16,7 +16,7 @@ const CRITERIA = [
 
 const TIER_COLORS = {
   gemini_flash: { bg: '#ecfdf5', text: '#065f46', bar: '#10b981', label: '✨ Gemini Flash' },
-  backup_llm:   { bg: '#fffbeb', text: '#92400e', bar: '#f59e0b', label: '🔄 Backup LLM' },
+  backup_llm:   { bg: '#fffbeb', text: '#92400e', bar: '#f59e0b', label: '🔄 OpenAI (cadangan)' },
   rule_based:   { bg: '#f9fafb', text: '#374151', bar: '#6b7280', label: '📋 Rule-based' },
 }
 

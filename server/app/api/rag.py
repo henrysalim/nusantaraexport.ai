@@ -1,11 +1,11 @@
 """
-RAG Route — Regulation Query with ChromaDB vector search.
+RAG Route — Regulation Query with PostgreSQL full-text search.
 """
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 from app.middleware import get_current_user
 from app.services.rag_service import generate_rag_response, query_regulations
-from app.services.cendol_service import CendolNLPService
+from app.services.llm_service import LLMService
 from app.config.redis_config import get_cache, set_cache
 import hashlib
 import logging
@@ -43,8 +43,8 @@ def query_rag(request: QueryRequest, current_user: dict = Depends(get_current_us
         }
     except Exception as e:
         logger.error(f"RAG query error: {e}")
-        # Fallback to CendolNLP without RAG context
-        ai_res = CendolNLPService.generate_response(request.query)
+        # Fallback to LLMService without RAG context
+        ai_res = LLMService.generate_response(request.query)
         fallback_answer = ai_res.get("answer", "") if isinstance(ai_res, dict) else str(ai_res)
         return {
             "answer": fallback_answer,

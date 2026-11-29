@@ -1,0 +1,43 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><title>NusantaraExport.AI - Innovation in AIction</title>
+<style>
+@page{size:A4;margin:16mm 17mm}
+body{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:10.4pt;line-height:1.45;color:#1b1f23}
+h1{font-size:17pt;margin:0 0 2px;color:#0b3d2e}
+.sub{color:#555;margin:0 0 10px;font-size:10pt}
+h2{font-size:11.2pt;margin:11px 0 3px;color:#0b3d2e;border-bottom:1px solid #cfe3d9;padding-bottom:2px}
+p{margin:3px 0}ul{margin:3px 0 3px 17px;padding:0}li{margin:1px 0}
+.f{background:#fff3a3;padding:0 2px}
+.meta{font-size:9pt;color:#555;margin-bottom:6px}
+</style></head><body>
+<h1>NusantaraExport.AI</h1>
+<p class="sub">Agen AI ekspor untuk UMKM Indonesia: dari foto produk sampai pembeli luar negeri</p>
+<p class="meta">Tim: <span class="f">[ISI: nama &amp; peran, maks. 4 orang]</span> · Kontak: <span class="f">[ISI: email/WA]</span> · Demo: <span class="f">[ISI: URL]</span></p>
+
+<h2>1. Masalah</h2>
+<p>UMKM Indonesia punya produk yang diminati pasar luar negeri, tetapi berhenti di pintu ekspor: salah menentukan HS Code, tidak tahu syarat kemasan dan label negara tujuan, bingung menyusun dokumen, dan kesulitan bernegosiasi dengan pembeli asing. Konsultan mahal dan satu kesalahan dokumen dapat membuat barang ditolak. Di sisi lain, pembeli luar negeri tidak punya cara cepat menilai apakah sebuah UMKM benar-benar siap ekspor.</p>
+
+<h2>2. Target pengguna dan bukti kebutuhan</h2>
+<p><b>Pengguna:</b> UMKM pemula ekspor (penjual) dan importir/pembeli luar negeri yang mencari pemasok Indonesia.</p>
+<p><b>Bukti:</b> wawancara <span class="f">[ISI: jumlah]</span> UMKM dan <span class="f">[ISI: jumlah]</span> pembeli. Temuan utama: <span class="f">[ISI: 2-3 temuan]</span>. Kutipan: <span class="f">[ISI: 1-2 kutipan singkat]</span>. Ukuran pasar: <span class="f">[ISI: angka + sumber resmi]</span>.</p>
+
+<h2>3. Pendekatan AI dan pembeda</h2>
+<p>Bukan sekadar chatbot, tetapi <b>agen yang bertindak</b>. Satu perintah ("kopi gayo 2 ton ke Jerman") dijalankan agen Gemini dengan function calling yang memanggil alat secara berurutan:</p>
+<ul>
+<li><b>HS Code</b> dan <b>RAG regulasi</b> (ChromaDB) dengan sitasi sumber resmi.</li>
+<li><b>Skor kesiapan</b>, peluang pasar per negara (UN Comtrade), dan simulator biaya.</li>
+<li><b>Multimodal:</b> foto produk menghasilkan HS Code dan audit kemasan. Bila kemasan belum sesuai, AI membuat mockup kemasan ideal sesuai aturan negara tujuan.</li>
+<li><b>Voice-first:</b> voice note WhatsApp dijawab dengan checklist.</li>
+<li><b>Matchmaking</b> pembeli–produk berbasis embedding dengan alasan yang dapat dijelaskan, serta Nego Coach dua bahasa.</li>
+<li><b>Export Journey:</b> jalur terpandu per produk yang selalu menunjukkan satu langkah berikutnya.</li>
+</ul>
+<p><b>Beda dari chatbot umum:</b> (1) jawaban hanya dari regulasi resmi, bersitasi, dan menolak menebak; (2) AI bertindak atas data nyata dan menghasilkan dokumen, badge, serta RFQ; (3) hasil AI menjadi sinyal kepercayaan lewat badge <i>Terverifikasi Siap Ekspor</i> berhash dan QR yang dapat dicek publik; (4) kualitas terukur: akurasi HS Code <span class="f">[ISI: X%]</span>, tingkat sitasi <span class="f">[ISI: Y%]</span>, pada <span class="f">[ISI: N]</span> soal uji.</p>
+
+<h2>4. Tahap saat ini</h2>
+<p><b>Prototipe fungsional</b> (React, FastAPI, PostgreSQL/pgvector): chatbot regulasi, HS Code, skor kesiapan, audit kemasan, Nego Coach, dokumen PDF, simulator, marketplace, bot WhatsApp. <b>Dikerjakan hingga 8 Des:</b> agen ekspor, Export Journey, sisi pembeli (katalog Inggris, RFQ, draf balasan AI), badge, dan pembayaran mode uji.</p>
+
+<h2>5. Format demo (5 menit + 3 menit tanya jawab)</h2>
+<p>Satu skenario nyata: UMKM mengirim foto produk, agen menghasilkan HS Code, kekurangan kemasan, dan rencana ekspor. Badge terbit dan dapat dipindai lewat QR. Pembeli mengirim RFQ berbahasa Inggris, UMKM menerima draf balasan AI, lalu notifikasi masuk ke WhatsApp.</p>
+
+<h2>6. Potensi pasar dan keberlanjutan</h2>
+<p>Model bisnis: langganan UMKM (Starter Rp49.000/bulan, tersedia di sistem) dan layanan verifikasi/lead untuk pembeli. Traksi saat ini: <span class="f">[ISI: pengguna uji, LOI, pilot, atau daftar tunggu]</span>.</p>
+</body></html>

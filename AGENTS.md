@@ -45,7 +45,7 @@ Cara bertanya: ajukan pertanyaan singkat dan spesifik, sertakan opsi yang tersed
 
 | Fitur | Backend (`server/app/`) | Frontend (`frontend/src/`) |
 | --- | --- | --- |
-| Chatbot AI (teks/suara) + RAG + sitasi | `api/chat.py`, `api/rag.py`, `services/cendol_service.py`, `services/rag_service.py`, `services/vector_store.py` | `components/VoiceDemoSection.jsx` |
+| Chatbot AI (teks/suara) + RAG + sitasi | `api/chat.py`, `api/rag.py`, `services/llm_service.py`, `services/rag_service.py`, `services/vector_store.py` | `components/VoiceDemoSection.jsx` |
 | Auto-DocGen (PDF dokumen ekspor) | `api/docs.py`, `services/pdf_service.py` | `components/DocumentGenerator.jsx`, `components/docs/Step*.jsx` |
 | Audit Kemasan (Packaging Checker) | `api/compliance.py` (`/packaging-check`), `services/packaging_service.py`, `services/packaging_regulations.json` | `components/PackagingChecker.jsx` |
 | HS Code & FTA Optimizer | `api/compliance.py` (`/hs-code`), `services/hscode_service.py`, `services/hs_code_db.json` | `components/HSCodeOptimizer.jsx` |
@@ -79,20 +79,19 @@ Halaman utama semua fitur demo: `frontend/src/pages/DemoPage.jsx` (tab per fitur
                                                │          │
                          ┌─────────────────────▼──┐   ┌───▼──────────────────────┐
                          │ PostgreSQL (Supabase / │   │ LLM: Gemini (Tier 1)     │
-                         │ Docker lokal) + Redis  │   │ → Backup LLM (Tier 2)    │
-                         │ (Upstash)              │   │ → Rule-based (Tier 3)    │
+                         │ Docker lokal) + Redis  │   │ → Rule-based (Tier 2)    │
+                         │ (Upstash)              │   │                          │
                          └────────────────────────┘   └──────────────────────────┘
 ```
 
 Poin penting:
 
 - **`server/` adalah backend utama** (FastAPI, port `8081`). Entry lokal: `server/app/main.py`; entry Vercel: `server/api/index.py`.
-- **`ai-services/` adalah modul terpisah/legacy** (ASR, TTS, HS code, market gap, llm). Logika AI yang dipakai produksi ada di `server/app/services/`. Jangan menambah fitur ke `ai-services/` tanpa konfirmasi.
-- **LLM fallback 3 tier** (lihat docstring `server/app/services/cendol_service.py`):
-  1. Google Gemini (`GEMINI_MODEL`, default `gemini-3.5-flash-lite`) — primer.
-  2. Backup LLM (Cendol / HuggingFace, `BACKUP_LLM_PROVIDER`).
-  3. Rule-based engine — selalu jalan, tidak boleh crash.
-  Pitch deck menyebut Cendol sebagai layer 1; di kode Gemini yang primer.
+- **`ai-services/` DEPRECATED** (stub ASR, TTS, HS code, market gap, llm; lihat `ai-services/DEPRECATED.md`). Logika AI yang dipakai ada di `server/app/services/`. Jangan menambah fitur ke `ai-services/`.
+- **LLM fallback 2 tier** (lihat docstring `server/app/services/llm_service.py`, class `LLMService`):
+  1. Google Gemini (`GEMINI_MODEL`, default `gemini-3.5-flash-lite`; chat memakai `GEMINI_SEARCH_MODEL` untuk Google Search grounding, retry ke model Gemini cadangan bila 429/503) — primer.
+  2. Rule-based engine — selalu jalan, tidak boleh crash.
+  Tier Cendol/HuggingFace **sudah dihapus** atas keputusan tim (Nov 2026). Jangan menambahkannya kembali.
 - **RAG** memakai **PostgreSQL full-text search (tsvector)** di `services/vector_store.py` — bukan ChromaDB/pgvector, walaupun beberapa nama, docstring, dan teks di `main.py` masih menyebut ChromaDB.
 - **Database**: PostgreSQL via `psycopg2` dengan helper `execute_query` dan `execute_auth_query` di `server/app/config/db_config.py`. Redis (Upstash) di `server/app/config/redis_config.py`.
 - **Frontend**: React 19, Vite 8, `react-router-dom` 7, `axios`, `lucide-react` (ikon), `gsap` (animasi). **Tailwind dimuat via CDN** di `frontend/index.html` (bukan paket npm) dengan tema kustom: `accent #C41E3A`, `accent-light #FEE2E2`, font *Google Sans*.
@@ -139,8 +138,9 @@ Poin penting:
 ## 5. Menjalankan Proyek
 
 ```bash
-# Database & Redis lokal
+# Database & Redis lokal (image pgvector/pgvector:pg16)
 cd docker && docker compose up -d
+database/apply_local.sh   # schema → migrations → seeds, hanya untuk DB lokal
 
 # Backend (http://localhost:8081, docs di /docs, health di /health)
 cd server && pip install -r requirements.txt && python -m app.main
@@ -151,7 +151,7 @@ npm run lint      # ESLint
 npm run build     # Build produksi
 ```
 
-Environment: salin `.env.example` (root) dan `server/.env.example` menjadi `.env`. Variabel penting: `DATABASE_URL`, `AUTH_DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `BACKUP_LLM_PROVIDER`, `BACKUP_LLM_API_KEY`, `JWT_SECRET_KEY`, `COMTRADE_API_KEY`, `FONNTE_TOKEN`, `ALLOWED_ORIGINS`, `VITE_API_BASE_URL`.
+Environment: salin `.env.example` (root) dan `server/.env.example` menjadi `.env`. Variabel penting: `DATABASE_URL`, `AUTH_DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_SEARCH_MODEL`, `JWT_SECRET_KEY`, `COMTRADE_API_KEY`, `FONNTE_TOKEN`, `ALLOWED_ORIGINS`, `VITE_API_BASE_URL`.
 
 ---
 
@@ -207,7 +207,7 @@ Produk ini memberi informasi regulasi ekspor — kesalahan bisa merugikan UMKM. 
 - **Temperature rendah** (≈0.2) untuk jawaban regulasi.
 - **Explainable AI**: blok `<thinking>` diekstrak dan ditampilkan sebagai "Proses Berpikir AI".
 - **Metadata transparansi**: kembalikan `ai_metadata` (tier, confidence, model, latency) dan `inference_id` untuk feedback Human-in-the-loop (`AIFeedbackWidget`).
-- Pertahankan **fallback 3 tier** — jangan hapus tier tanpa persetujuan user.
+- Pertahankan **fallback 2 tier** (Gemini → rule-based) — jangan hapus tier tanpa persetujuan user.
 
 ---
 

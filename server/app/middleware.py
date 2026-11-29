@@ -65,7 +65,7 @@ async def get_current_user(
 
         # Fetch user from database to ensure they still exist
         user = execute_auth_query(
-            "SELECT id, full_name, email, created_at, updated_at FROM users WHERE id = %s",
+            "SELECT id, full_name, email, COALESCE(role, 'umkm') AS role, created_at, updated_at FROM users WHERE id = %s",
             (user_id,),
             fetch_one=True
         )
@@ -107,3 +107,18 @@ async def get_optional_user(
     except Exception:
         return {"id": "guest", "email": "guest@nusantaraexport.ai", "full_name": "Tamu"}
 
+
+
+def require_role(*roles: str):
+    """
+    Dependency: hanya izinkan pengguna dengan peran tertentu.
+    Pemakaian: current_user: dict = Depends(require_role("buyer"))
+    """
+    async def _checker(current_user: dict = Depends(get_current_user)) -> dict:
+        if (current_user.get("role") or "umkm") not in roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Fitur ini hanya untuk peran: {', '.join(roles)}",
+            )
+        return current_user
+    return _checker
