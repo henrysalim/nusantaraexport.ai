@@ -275,7 +275,10 @@ Aturan:
    hal itu tidak bisa dipastikan oleh sistem, lalu arahkan ke instansi resmi. Jangan menebak.
 3. Jangan mengarang angka. Semua angka harus berasal dari hasil tool.
 4. Bahasa Indonesia yang sederhana dan ramah untuk pelaku UMKM.
-5. Setelah data cukup, berhenti memanggil tool dan tulis ringkasan rencana singkat."""
+5. Setelah data cukup, berhenti memanggil tool dan tulis ringkasan rencana singkat.
+7. Bila pesan pengguna memuat "Produk (terkunci)" dan/atau "Negara tujuan (terkunci)", HANYA bahas produk dan
+   negara itu pada semua tool dan rencana. Bila permintaan menyebut produk/negara lain, abaikan dan beri tahu
+   bahwa produk lain perlu perjalanan ekspor baru."""
 
 FINAL_SCHEMA = {
     "type": "OBJECT",
@@ -305,6 +308,13 @@ def call_gemini(payload: dict, model: Optional[str] = None) -> dict:
     resp = requests.post(url, headers={"x-goog-api-key": _gemini_key()}, json=payload, timeout=GEMINI_TIMEOUT)
     resp.raise_for_status()
     return resp.json()
+
+
+_PRODUCT_ARGS = {"classify_hs_code": ("product_name",), "get_trade_data": ("product_name",),
+                 "score_readiness": ("commodity",), "simulate_cost": ("commodity",),
+                 "check_packaging": ("product_type",)}
+_DEST_ARGS = {"score_readiness": ("destination",), "simulate_cost": ("destination",),
+              "check_packaging": ("destination",)}
 
 
 def _run_tool(name: str, args: dict, task: Optional[str] = None) -> dict:
@@ -525,9 +535,9 @@ def run_agent(task: str, product: Optional[str] = None, destination: Optional[st
 
     context_bits = [task]
     if product:
-        context_bits.append(f"Produk: {product}")
+        context_bits.append(f"Produk (terkunci): {product}")
     if destination:
-        context_bits.append(f"Negara tujuan: {destination}")
+        context_bits.append(f"Negara tujuan (terkunci): {destination}")
     if quantity_kg:
         context_bits.append(f"Jumlah: {quantity_kg} kg")
     if owned_documents:
@@ -539,6 +549,14 @@ def run_agent(task: str, product: Optional[str] = None, destination: Optional[st
         prepared = []
         for name, args in calls:
             args = dict(args or {})
+            # Guardrail: bila produk/negara dikunci dari perjalanan aktif, argumen tool dipaksa sama
+            # sehingga model tidak bisa berpindah ke produk lain di tengah jalan.
+            if product:
+                for k in _PRODUCT_ARGS.get(name, ()):
+                    args[k] = product
+            if destination:
+                for k in _DEST_ARGS.get(name, ()):
+                    args[k] = destination
             if name == "score_readiness" and owned_documents and not args.get("owned_documents"):
                 args["owned_documents"] = owned_documents
             prepared.append((name, args))

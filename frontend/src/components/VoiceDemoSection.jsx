@@ -162,7 +162,8 @@ const renderFormattedText = (text) => {
   }
 }
 
-export default function VoiceDemoSection() {
+/** Props: compact (bool) — tampilan tanpa kartu/padding besar untuk panel Asisten AI. */
+export default function VoiceDemoSection({ compact = false }) {
   const { hasTokens, consumeTokens, tokensRemaining, tokenQuota, tier } = useSubscription()
   const [status, setStatus] = useState('idle')
   const [inputText, setInputText] = useState('')
@@ -297,9 +298,9 @@ export default function VoiceDemoSection() {
   }
 
   return (
-    <div className="bg-white danantara-card rounded-[2.5rem] p-10 md:p-12" role="region" aria-label="Konsultasi ekspor lewat suara atau teks">
-      <div className="max-w-xl mx-auto text-center">
-        <h2 className="text-3xl font-display font-black text-secondary mb-4">Konsultasi Ekspor</h2>
+    <div className={compact ? '' : 'bg-white danantara-card rounded-[2.5rem] p-10 md:p-12'} role="region" aria-label="Konsultasi ekspor lewat suara atau teks">
+      <div className={compact ? 'text-center' : 'max-w-xl mx-auto text-center'}>
+        <h2 className={`${compact ? 'text-xl' : 'text-3xl'} font-display font-black text-secondary mb-4`}>Konsultasi Ekspor</h2>
         <p className="text-secondary/50 font-medium mb-6">
           Tanya apa saja seputar regulasi, biaya, dan peluang ekspor. Bisa lewat suara atau ketik.
         </p>

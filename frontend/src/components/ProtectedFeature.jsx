@@ -33,7 +33,7 @@ const FEATURE_LABELS = {
 }
 
 export default function ProtectedFeature({ featureKey, children }) {
-  const { canAccess } = useSubscription()
+  const { canAccess, tier } = useSubscription()
   const [showModal, setShowModal] = useState(false)
 
   if (canAccess(featureKey)) return <>{children}</>
@@ -65,7 +65,8 @@ export default function ProtectedFeature({ featureKey, children }) {
           {featureLabel}
         </h3>
         <p className="text-sm text-secondary/50 font-medium mb-5 text-center px-6">
-          Upgrade ke paket {tierInfo?.label} untuk mengakses fitur ini
+          Fitur ini terkunci karena paket Anda saat ini <strong>{TIERS[tier]?.label}</strong>.
+          Fitur ini tersedia mulai paket <strong>{tierInfo?.label}</strong>.
         </p>
 
         <Link

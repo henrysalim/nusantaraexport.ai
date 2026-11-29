@@ -5,6 +5,8 @@ import {
 } from 'lucide-react'
 import { simulateReadiness, simulateDryRun } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
+import { useActiveProduct } from '../context/ActiveProductContext'
+import ProductLockNote from './ProductLockNote'
 import AIThinkingPanel from './AIThinkingPanel'
 
 const RISK_CONFIG = {
@@ -45,8 +47,11 @@ function relativeTime(isoStr) {
 }
 
 export default function ExportSimulator() {
-  const [product, setProduct]                 = useState('')
-  const [destination, setDestination]         = useState('')
+  const { product: activeProduct, destination: activeDest } = useActiveProduct()
+  const [typedProduct, setProduct]            = useState('')
+  const [typedDest, setDestination]           = useState(null)
+  const product = activeProduct || typedProduct
+  const destination = typedDest ?? (DESTINATIONS.some((d) => d.value === activeDest) ? activeDest : '')
   const [loading, setLoading]                 = useState(false)
   const [readinessResult, setReadinessResult] = useState(null)
   const [dryRunResult, setDryRunResult]       = useState(null)
@@ -168,10 +173,12 @@ export default function ExportSimulator() {
           <input
             type="text"
             placeholder="Contoh: Tempe, Kopi Arabika"
-            className="w-full px-4 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary outline-none focus:border-accent text-sm"
+            className="w-full px-4 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary outline-none focus:border-accent text-sm read-only:bg-slate-100 read-only:text-secondary/70 read-only:cursor-not-allowed"
             value={product}
+            readOnly={!!activeProduct}
             onChange={(e) => setProduct(e.target.value)}
           />
+          {activeProduct && <ProductLockNote />}
         </div>
         <div>
           <label className="text-[10px] font-black text-secondary/40 uppercase tracking-widest mb-2 block">Negara Tujuan</label>
