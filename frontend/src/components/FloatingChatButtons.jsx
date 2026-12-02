@@ -1,4 +1,4 @@
-import { MessageCircle } from 'lucide-react'
+import FloatingAssistant from './FloatingAssistant'
 
 const WA_NUMBER = import.meta.env.VITE_WA_NUMBER || '6281586043931'
 
@@ -6,9 +6,11 @@ const WA_MESSAGE = encodeURIComponent(
   'Halo! Saya ingin berkonsultasi tentang ekspor produk UMKM Indonesia.'
 )
 
+/** Tombol mengambang: Asisten AI (login) di atas, WhatsApp di bawah. Tanpa props. */
 export default function FloatingChatButtons() {
   return (
-    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 pointer-events-none">
+    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 pointer-events-none flex flex-col items-end gap-3">
+      <FloatingAssistant />
       <a
         href={`https://api.whatsapp.com/send?phone=${WA_NUMBER}&text=${WA_MESSAGE}`}
         target="_blank"

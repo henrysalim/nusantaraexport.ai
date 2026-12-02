@@ -147,6 +147,26 @@ def _derived(journey: dict, stored: dict) -> dict:
     return d
 
 
+# Label tombol "lanjut" per langkah — menjelaskan tujuan klik, bukan sekadar "lanjut".
+LINK_LABEL = {
+    "profil_produk": "Isi profil produk", "hs_code": "Tentukan HS Code", "kesiapan": "Cek kesiapan dokumen",
+    "kemasan_label": "Cek kemasan & label", "dokumen": "Buat dokumen", "badge": "Terbitkan badge",
+    "cari_pembeli": "Cari pembeli", "negosiasi": "Balas penawaran", "pengiriman": "Konfirmasi pengiriman",
+    "pasca_ekspor": "Selesaikan pasca-ekspor",
+}
+
+
+def _link_for(step_key: str, status: str, result: Optional[dict]) -> tuple:
+    """(link, label). Kesiapan yang sudah dijalankan tapi belum lulus → lanjut ke pembuatan dokumen
+    (bukan kembali ke agen yang sama, yang membuat pengguna berputar-putar)."""
+    link = _BY_KEY[step_key]["link"]
+    label = LINK_LABEL.get(step_key, "Lanjut")
+    if step_key == "kesiapan" and status == "berjalan":
+        missing = (result or {}).get("missing") or []
+        return "/demo?tab=docs", ("Buat dokumen yang kurang" if missing else "Lengkapi dokumen")
+    return link, label
+
+
 def compute(journey: dict, stored_rows: list) -> list:
     stored = {r["step_key"]: dict(r) for r in stored_rows}
     derived = _derived(journey, stored)
@@ -167,7 +187,8 @@ def compute(journey: dict, stored_rows: list) -> list:
             names = ", ".join(_BY_KEY[b]["title"] for b in blocked_by)
             blocked_reason = f"Selesaikan dulu: {names}. {UNLOCK.get(blocked_by[0], '')}"
         status_by_key[s["key"]] = st
-        out.append({"key": s["key"], "title": s["title"], "status": st, "link": s["link"],
+        link, link_label = _link_for(s["key"], st, result)
+        out.append({"key": s["key"], "title": s["title"], "status": st, "link": link, "link_label": link_label,
                     "estimated_minutes": s["minutes"], "result": result, "result_ref": row.get("result_ref"),
                     "blocked_reason": blocked_reason, "completed_at": str(row["completed_at"]) if row.get("completed_at") else None})
     return out
@@ -179,14 +200,19 @@ def next_best_action(steps: list) -> Optional[dict]:
         if s["status"] in ("belum", "berjalan"):
             return {"step_key": s["key"], "title": s["title"], "reason": f"Karena {WHY[s['key']]}.",
                     "how": UNLOCK.get(s["key"]), "estimated_minutes": s["estimated_minutes"], "link": s["link"],
-                    "in_progress": s["status"] == "berjalan"}
+                    "link_label": s.get("link_label"), "in_progress": s["status"] == "berjalan"}
     if all(s["status"] == "selesai" for s in steps):
         return {"step_key": None, "title": "Perjalanan selesai 🎉", "reason": "Semua langkah ekspor sudah selesai.",
                 "how": "Mulai perjalanan baru untuk produk atau negara lain.", "estimated_minutes": 0, "link": "/perjalanan"}
     blocked = next(s for s in steps if s["status"] == "terblokir")
-    return {"step_key": blocked["key"], "title": blocked["title"], "reason": blocked["blocked_reason"],
-            "how": blocked["blocked_reason"], "estimated_minutes": blocked["estimated_minutes"],
-            "link": blocked["link"], "blocked": True}
+    # Arahkan ke langkah penghalang yang BELUM selesai (bukan ke langkah terkunci itu sendiri)
+    by_key = {s["key"]: s for s in steps}
+    blocker = next((by_key[r] for r in _BY_KEY[blocked["key"]]["requires"]
+                    if by_key[r]["status"] != "selesai" and by_key[r]["status"] != "terblokir"), None)
+    target = blocker or blocked
+    return {"step_key": target["key"], "title": target["title"], "reason": blocked["blocked_reason"],
+            "how": blocked["blocked_reason"], "estimated_minutes": target["estimated_minutes"],
+            "link": target["link"], "link_label": target.get("link_label"), "blocked": True}
 
 
 def get_journey(jid: str, user_id: str) -> Optional[dict]:

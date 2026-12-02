@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useActiveProduct } from '../context/ActiveProductContext'
+import ProductLockNote from './ProductLockNote'
 import { CalendarDays, Sun, Ship, FileText, ShoppingBag, Leaf } from 'lucide-react'
 import { getSmartCalendar } from '../services/api'
 
@@ -10,8 +12,11 @@ const TYPE_CONFIG = {
 }
 
 export default function SmartExportCalendar() {
-  const [commodity, setCommodity] = useState('Kopi')
-  const [destination, setDestination] = useState('Jepang')
+  const { product: activeProduct, destinationName: activeDestName } = useActiveProduct()
+  const [typedCommodity, setCommodity] = useState('')
+  const commodity = activeProduct || typedCommodity
+  const [typedDest, setDestination] = useState(null)
+  const destination = typedDest ?? (activeDestName || '')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
@@ -48,7 +53,8 @@ export default function SmartExportCalendar() {
       <div className="grid sm:grid-cols-2 gap-3 mb-4">
         <div>
           <label className="text-[10px] font-black text-secondary/40 uppercase tracking-widest mb-2 block">Komoditas</label>
-          <input type="text" placeholder="Contoh: Kopi" className="w-full px-4 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary outline-none focus:border-accent text-sm" value={commodity} onChange={(e) => setCommodity(e.target.value)} />
+          <input type="text" placeholder="Nama produk" className="w-full px-4 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary outline-none focus:border-accent text-sm read-only:bg-slate-100 read-only:text-secondary/70 read-only:cursor-not-allowed" value={commodity} readOnly={!!activeProduct} onChange={(e) => setCommodity(e.target.value)} />
+          {activeProduct && <ProductLockNote />}
         </div>
         <div>
           <label className="text-[10px] font-black text-secondary/40 uppercase tracking-widest mb-2 block">Negara Tujuan</label>

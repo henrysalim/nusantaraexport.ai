@@ -7,7 +7,7 @@ Vision Service — foto produk → HS Code + audit kemasan, dan konsep kemasan i
 2. build_packaging_spec(): spesifikasi kemasan terstruktur dari checklist aturan negara tujuan
    (Gemini, fallback rule-based). Setiap elemen punya alasan + sumber aturan dari checklist.
 3. generate_mockups(): prompt gambar dibangun DETERMINISTIK dari spesifikasi (teks pada mockup
-   = teks di spesifikasi), lalu dikirim ke model gambar Gemini (GEMINI_IMAGE_MODEL).
+   = teks di spesifikasi), lalu dikirim ke model gambar GPT (OPENAI_IMAGE_MODEL), cadangan Gemini (GEMINI_IMAGE_MODEL).
    Gagal → spesifikasi + checklist tanpa gambar.
 """
 import base64
@@ -335,7 +335,22 @@ def build_image_prompt(spec: PackagingSpec, view: str = _VIEWS[0], brand: str = 
     )
 
 
+def _save_image(data: bytes, concept_id: str, idx: int, ext: str) -> str:
+    name = f"{concept_id}_{idx}.{ext}"
+    with open(os.path.join(concept_dir(), name), "wb") as f:
+        f.write(data)
+    return name
+
+
 def _generate_one(prompt: str, concept_id: str, idx: int) -> Optional[str]:
+    """Mockup kemasan: GPT (OPENAI_IMAGE_MODEL) sebagai model utama, Gemini image sebagai cadangan.
+    Urutan ini khusus gambar; urutan tier teks (Gemini → OpenAI → rule-based) tidak berubah."""
+    from app.services import openai_fallback
+    png = openai_fallback.generate_image(prompt)
+    if png:
+        return _save_image(png, concept_id, idx, "png")
+    if not _key():
+        return None
     try:
         data = _gemini(_image_model(), [{"text": prompt}],
                        {"responseModalities": ["TEXT", "IMAGE"], "temperature": 0.4}, timeout=90)
@@ -343,19 +358,9 @@ def _generate_one(prompt: str, concept_id: str, idx: int) -> Optional[str]:
             inline = p.get("inlineData") or p.get("inline_data")
             if inline and inline.get("data"):
                 ext = "png" if "png" in inline.get("mimeType", "image/png") else "jpg"
-                name = f"{concept_id}_{idx}.{ext}"
-                with open(os.path.join(concept_dir(), name), "wb") as f:
-                    f.write(base64.b64decode(inline["data"]))
-                return name
+                return _save_image(base64.b64decode(inline["data"]), concept_id, idx, ext)
     except Exception as e:
-        logger.warning(f"Image generation failed ({_image_model()}): {type(e).__name__}; mencoba OpenAI")
-    from app.services import openai_fallback
-    png = openai_fallback.generate_image(prompt)
-    if png:
-        name = f"{concept_id}_{idx}.png"
-        with open(os.path.join(concept_dir(), name), "wb") as f:
-            f.write(png)
-        return name
+        logger.warning(f"Image generation failed ({_image_model()}): {type(e).__name__}")
     return None
 
 

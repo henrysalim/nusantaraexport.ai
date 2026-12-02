@@ -2,6 +2,8 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import { AuthProvider } from "./context/AuthContext";
 import { SubscriptionProvider } from "./context/SubscriptionContext";
+import { ActiveProductProvider } from "./context/ActiveProductContext";
+import { AssistantProvider } from "./context/AssistantContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -86,7 +88,11 @@ export default function App() {
   return (
     <AuthProvider>
       <SubscriptionProvider>
-        <AppContent />
+        <ActiveProductProvider>
+          <AssistantProvider>
+            <AppContent />
+          </AssistantProvider>
+        </ActiveProductProvider>
       </SubscriptionProvider>
     </AuthProvider>
   );

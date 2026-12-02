@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useActiveProduct } from '../context/ActiveProductContext'
+import ProductLockNote from './ProductLockNote'
 import { Globe, Loader } from 'lucide-react'
 import { analyzeMarketGap } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
@@ -7,7 +9,9 @@ import { SkeletonMarket } from './SkeletonLoader'
 import MarketOpportunityV2 from './MarketOpportunityV2'
 
 export default function MarketAnalysisCard() {
-  const [productName, setProductName] = useState('')
+  const { product: activeProduct } = useActiveProduct()
+  const [typedName, setProductName] = useState('')
+  const productName = activeProduct || typedName
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -51,11 +55,13 @@ export default function MarketAnalysisCard() {
             id="market-input"
             type="text"
             placeholder="Contoh: Kopi"
-            className="w-full px-5 py-4 bg-slate-soft border border-slate-200 rounded-2xl font-bold text-secondary focus:border-accent focus:ring-2 focus:ring-accent/20 outline-none transition-colors"
+            className="w-full px-5 py-4 bg-slate-soft border border-slate-200 rounded-2xl font-bold text-secondary focus:border-accent focus:ring-2 focus:ring-accent/20 outline-none transition-colors read-only:bg-slate-100 read-only:text-secondary/70 read-only:cursor-not-allowed"
             value={productName}
+            readOnly={!!activeProduct}
             onChange={(e) => setProductName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleAnalyze()}
           />
+          {activeProduct && <ProductLockNote />}
         </div>
 
         <button

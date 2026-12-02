@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Camera, Loader2, Tag, CheckCircle2, AlertTriangle, XCircle, Sparkles, Download, ImageOff, X } from 'lucide-react'
 import ListenButton from './ListenButton'
+import { useActiveProduct } from '../context/ActiveProductContext'
 import { analyzeProductPhoto, createPackagingConcept, downloadPackagingConceptPDF, conceptImageUrl } from '../services/api'
 
 const DESTINATIONS = [
@@ -25,8 +26,12 @@ const MAX_MB = 5
 export default function PhotoAnalyzer() {
   const [files, setFiles] = useState([])
   const [previews, setPreviews] = useState([])
-  const [description, setDescription] = useState('')
-  const [destination, setDestination] = useState('de')
+  const { product: activeProduct, destination: activeDest } = useActiveProduct()
+  const [typedDesc, setDescription] = useState(null)
+  const [typedDest, setDestination] = useState(null)
+  // Deskripsi & negara terisi dari produk aktif (masih bisa ditambah detail kemasan)
+  const description = typedDesc ?? activeProduct
+  const destination = typedDest ?? (DESTINATIONS.some((d) => d.value === activeDest) ? activeDest : 'de')
   const [netWeight, setNetWeight] = useState('')
   const [brand, setBrand] = useState('')
   const [loading, setLoading] = useState(false)

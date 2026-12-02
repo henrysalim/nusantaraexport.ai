@@ -1,13 +1,18 @@
 import { useState } from 'react'
+import { useActiveProduct } from '../context/ActiveProductContext'
+import ProductLockNote from './ProductLockNote'
 import { Handshake, TrendingUp, TrendingDown, Mail, DollarSign, Lightbulb, Info } from 'lucide-react'
 import { analyzeNegotiation } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
 
 export default function NegoCoach() {
-  const [commodity, setCommodity] = useState('Kopi Arabika')
+  const { product: activeProduct, destinationName: activeDestName } = useActiveProduct()
+  const [typedCommodity, setCommodity] = useState('')
+  const commodity = activeProduct || typedCommodity
   const [buyerOffer, setBuyerOffer] = useState('')
   const [quantity, setQuantity] = useState('2000')
-  const [destination, setDestination] = useState('Jepang')
+  const [typedDest, setDestination] = useState(null)
+  const destination = typedDest ?? (activeDestName || '')
   const [incoterm, setIncoterm] = useState('FOB')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
@@ -67,7 +72,8 @@ export default function NegoCoach() {
       <div className="grid sm:grid-cols-2 gap-3 mb-4">
         <div>
           <label className="text-[10px] font-black text-secondary/40 uppercase tracking-widest mb-2 block">Komoditas</label>
-          <input type="text" placeholder="Kopi Arabika" className="w-full px-4 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary outline-none focus:border-accent text-sm" value={commodity} onChange={(e) => setCommodity(e.target.value)} />
+          <input type="text" placeholder="Nama produk" className="w-full px-4 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary outline-none focus:border-accent text-sm read-only:bg-slate-100 read-only:text-secondary/70 read-only:cursor-not-allowed" value={commodity} readOnly={!!activeProduct} onChange={(e) => setCommodity(e.target.value)} />
+          {activeProduct && <ProductLockNote />}
         </div>
         <div>
           <label className="text-[10px] font-black text-secondary/40 uppercase tracking-widest mb-2 block">Tawaran Buyer (USD/kg)</label>

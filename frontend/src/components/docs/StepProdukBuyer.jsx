@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useActiveProduct } from '../../context/ActiveProductContext'
 import { Plus, Trash2, Package, Globe, DollarSign, CreditCard, HelpCircle, ExternalLink, Calculator, Copy, Check } from 'lucide-react'
 
 // Tooltip helper component
@@ -61,6 +62,11 @@ const DEFAULT_ITEM = { name: '', hs_code: '', qty_kg: '', qty_bags: '', price_us
 
 export default function StepProdukBuyer({ formData, onChange }) {
   const items = formData.items?.length ? formData.items : [{ ...DEFAULT_ITEM }]
+  const { product: activeProduct } = useActiveProduct()
+  // Nama produk pada dokumen selalu sama dengan produk aktif (terkunci)
+  useEffect(() => {
+    if (activeProduct && formData.product_name !== activeProduct) onChange('product_name', activeProduct)
+  }, [activeProduct, formData.product_name, onChange])
 
   // Converter tool states
   const [idrAmount, setIdrAmount] = useState('')
@@ -151,8 +157,10 @@ export default function StepProdukBuyer({ formData, onChange }) {
         <Field label="Nama Produk" required tooltip="Nama umum produk Anda, misalnya Kopi Arabika Gayo.">
           <Input
             icon={Package}
-            placeholder="Kopi Arabika Gayo"
-            value={formData.product_name || ''}
+            placeholder="Nama produk"
+            value={activeProduct || formData.product_name || ''}
+            readOnly={!!activeProduct}
+            title={activeProduct ? 'Terkunci ke produk aktif' : undefined}
             onChange={e => onChange('product_name', e.target.value)}
           />
         </Field>

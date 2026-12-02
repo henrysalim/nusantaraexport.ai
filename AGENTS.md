@@ -64,6 +64,8 @@ Cara bertanya: ajukan pertanyaan singkat dan spesifik, sertakan opsi yang tersed
 
 Halaman utama semua fitur demo: `frontend/src/pages/DemoPage.jsx` (tab per fitur, masing-masing dibungkus `ProtectedFeature`).
 
+**Asisten AI** (Export Agent + Konsultasi AI) bukan tab, melainkan satu tombol mengambang: `components/FloatingAssistant.jsx` (state di `context/AssistantContext.jsx`). **Produk aktif** diambil dari Perjalanan Ekspor lewat `context/ActiveProductContext.jsx` dan terkunci di semua fitur (`ActiveProductBar.jsx`); agen juga memaksa argumen tool memakai produk/negara terkunci (`export_agent.py`, `_PRODUCT_ARGS`). Alasan fitur terkunci langganan: `lib/featureAccess.js`. Mockup kemasan: GPT (`OPENAI_IMAGE_MODEL`) lebih dulu, Gemini image sebagai cadangan.
+
 ---
 
 ## 3. Arsitektur Aktual

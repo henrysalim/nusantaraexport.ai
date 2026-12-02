@@ -11,7 +11,8 @@ import { Check, Lock } from 'lucide-react'
  *                done: boolean,        // sudah selesai → hijau + centang
  *                active: boolean,      // sedang dibuka → warna aksen
  *                isNext: boolean,      // langkah berikutnya yang harus dikerjakan
- *                locked: boolean,      // belum boleh dibuka → disabled
+ *                locked: boolean,      // belum boleh dibuka (urutan) → disabled
+ *                tierLocked?: boolean, // butuh paket lebih tinggi → tampil terkunci tapi tetap bisa diklik (onSelect menampilkan alasannya)
  *                lockReason?: string,  // penjelasan singkat saat terkunci
  *                isNew?: boolean, badge?: number
  *              }>
@@ -25,9 +26,10 @@ export default function ExportJourneyStepper({ steps, onSelect }) {
       <ol className="flex items-start min-w-max pb-2">
         {steps.map((step, i) => {
           const isLast = i === steps.length - 1
-          const stateLabel = step.locked ? 'terkunci' : step.active ? 'sedang dibuka' : step.done ? 'selesai' : step.isNext ? 'langkah berikutnya' : 'tersedia'
+          const showLock = step.locked || step.tierLocked
+          const stateLabel = step.tierLocked ? 'butuh paket lebih tinggi' : step.locked ? 'terkunci' : step.active ? 'sedang dibuka' : step.done ? 'selesai' : step.isNext ? 'langkah berikutnya' : 'tersedia'
 
-          const circle = step.locked
+          const circle = showLock
             ? 'bg-slate-100 text-secondary/30 border-slate-200 border-dashed'
             : step.active
             ? 'bg-accent text-white border-accent shadow-lg ring-4 ring-accent-light'
@@ -37,7 +39,7 @@ export default function ExportJourneyStepper({ steps, onSelect }) {
             ? 'bg-white text-accent border-accent'
             : 'bg-white text-secondary/50 border-slate-300'
 
-          const labelColor = step.locked
+          const labelColor = showLock
             ? 'text-secondary/30'
             : step.active
             ? 'text-secondary'
@@ -54,29 +56,29 @@ export default function ExportJourneyStepper({ steps, onSelect }) {
                 aria-disabled={step.locked}
                 aria-current={step.active ? 'step' : undefined}
                 aria-controls={`panel-${step.key}`}
-                title={step.locked ? step.lockReason : undefined}
+                title={showLock ? step.lockReason : undefined}
                 onClick={() => onSelect(step.key)}
                 className={`relative flex flex-col items-center gap-1.5 w-28 text-center group ${step.locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 <span className={`w-11 h-11 rounded-full border-2 flex items-center justify-center font-black text-sm transition-all ${circle}`}>
-                  {step.locked ? <Lock size={16} aria-hidden="true" /> : step.done ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : i + 1}
+                  {showLock ? <Lock size={16} aria-hidden="true" /> : step.done ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : i + 1}
                 </span>
-                {step.isNew && !step.locked && (
+                {step.isNew && !showLock && (
                   <span className="absolute top-0 right-3 px-1.5 py-0.5 bg-accent text-white rounded-full text-[8px] font-black">NEW</span>
                 )}
-                {step.badge > 0 && !step.locked && (
+                {step.badge > 0 && !showLock && (
                   <span className="absolute top-0 right-3 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-[9px] font-black">{step.badge}</span>
                 )}
-                <span className={`flex items-center gap-1 text-xs font-black leading-tight ${labelColor} ${step.locked ? '' : 'group-hover:text-secondary'}`}>
+                <span className={`flex items-center gap-1 text-xs font-black leading-tight ${labelColor} ${showLock ? '' : 'group-hover:text-secondary'}`}>
                   <span aria-hidden="true" className="opacity-70">{step.icon}</span>
                   {step.label}
                 </span>
                 <span className="text-[10px] font-medium text-secondary/40 leading-tight px-1">{step.desc}</span>
-                {step.isNext && !step.active && (
+                {step.isNext && !step.active && !showLock && (
                   <span className="text-[10px] font-black text-accent">Langkah berikutnya</span>
                 )}
                 <span className="sr-only">
-                  Langkah {i + 1} dari {steps.length}, {stateLabel}.{step.locked && step.lockReason ? ` ${step.lockReason}` : ''}
+                  Langkah {i + 1} dari {steps.length}, {stateLabel}.{showLock && step.lockReason ? ` ${step.lockReason}` : ''}
                 </span>
               </button>
               {!isLast && (

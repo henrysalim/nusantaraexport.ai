@@ -1,11 +1,15 @@
 import { useState } from 'react'
+import { useActiveProduct } from '../context/ActiveProductContext'
+import ProductLockNote from './ProductLockNote'
 import { Search, Tag, ArrowRight } from 'lucide-react'
 import { classifyHSCode } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
 import { SkeletonHSCode } from './SkeletonLoader'
 
 export default function HSCodeOptimizer() {
-  const [product, setProduct] = useState('')
+  const { product: activeProduct } = useActiveProduct()
+  const [typedProduct, setProduct] = useState('')
+  const product = activeProduct || typedProduct
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
@@ -45,8 +49,9 @@ export default function HSCodeOptimizer() {
         <input
           type="text"
           placeholder="Masukkan nama produk (contoh: Kopi Arabika)"
-          className="flex-1 px-5 py-4 bg-slate-soft border border-slate-200 rounded-2xl font-bold text-secondary outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+          className="flex-1 px-5 py-4 bg-slate-soft border border-slate-200 rounded-2xl font-bold text-secondary outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors read-only:bg-slate-100 read-only:text-secondary/70 read-only:cursor-not-allowed"
           value={product}
+          readOnly={!!activeProduct}
           onChange={(e) => setProduct(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleClassify()}
         />
@@ -54,6 +59,7 @@ export default function HSCodeOptimizer() {
           {loading ? <svg className="animate-spin w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg> : <Search size={20} />}
         </button>
       </div>
+      {activeProduct && <div className="-mt-4 mb-6"><ProductLockNote /></div>}
 
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-2xl mb-4 animate-fadeInUp">

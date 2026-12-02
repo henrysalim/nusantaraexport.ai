@@ -1,9 +1,13 @@
 import { useRef, useState } from 'react'
-import { Bot, Tag, BookOpen, Globe2, ClipboardCheck, Calculator, Package, CheckCircle2, XCircle, Loader2, AlertTriangle, ArrowRight, Square } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Bot, Tag, BookOpen, Globe2, ClipboardCheck, Calculator, Package, CheckCircle2, XCircle, Loader2, AlertTriangle, ArrowRight, Square, Lock } from 'lucide-react'
 import { runExportAgentStream } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
 import ListenButton from './ListenButton'
-import NextStepBanner from './NextStepBanner'
+import { useActiveProduct } from '../context/ActiveProductContext'
+import { useAssistant } from '../context/AssistantContext'
+import { useSubscription } from '../context/SubscriptionContext'
+import { featureOfTab, lockReason } from '../lib/featureAccess'
 
 const TOOL_ICONS = {
   classify_hs_code: Tag,
@@ -29,15 +33,17 @@ const RISK_STYLE = {
 }
 
 /**
- * ExportAgentPanel — menjalankan Export Agent dan menampilkan langkah tool secara live,
- * lalu rencana ekspor akhir (HS Code, langkah, risiko, sitasi).
- *
- * Props:
- *   onNavigate : (tabKey: string) => void — pindah ke tab fitur terkait di DemoPage
+ * ExportAgentPanel — menjalankan Export Agent untuk PRODUK AKTIF (terkunci dari Perjalanan Ekspor) dan
+ * menampilkan langkah tool secara live, lalu rencana ekspor (HS Code, langkah, risiko, sitasi).
+ * Dipakai di dalam panel Asisten AI (tombol mengambang). Tanpa props.
  */
-export default function ExportAgentPanel({ onNavigate }) {
-  const [task, setTask] = useState('')
-  const [owned, setOwned] = useState(['NIB'])
+export default function ExportAgentPanel() {
+  const { hasProduct, product, destination, destinationName } = useActiveProduct()
+  const { closeAssistant, bumpRun } = useAssistant()
+  const { tier, canAccess } = useSubscription()
+  const navigate = useNavigate()
+  const [note, setNote] = useState('')
+  const [owned, setOwned] = useState([])
   const [running, setRunning] = useState(false)
   const [steps, setSteps] = useState([])
   const [status, setStatus] = useState('')
@@ -65,16 +71,18 @@ export default function ExportAgentPanel({ onNavigate }) {
   }
 
   const run = async () => {
-    if (!task.trim() || running) return
+    if (!hasProduct || running) return
     setRunning(true); setSteps([]); setResult(null); setError(''); setStatus('Memulai agen...')
     const ctrl = new AbortController()
     abortRef.current = ctrl
     try {
-      await runExportAgentStream({ task: task.trim(), owned_documents: owned }, handleEvent, ctrl.signal)
+      const task = `Susun rencana ekspor ${product} ke ${destinationName}.${note.trim() ? ` Catatan: ${note.trim()}` : ''}`
+      await runExportAgentStream({ task, product, destination, owned_documents: owned }, handleEvent, ctrl.signal)
     } catch (e) {
       if (e.name !== 'AbortError') setError(e.message || 'Agen gagal dijalankan.')
     } finally {
       setRunning(false); setStatus('')
+      bumpRun()
     }
   }
 
@@ -82,40 +90,62 @@ export default function ExportAgentPanel({ onNavigate }) {
   const plan = result?.plan
   const meta = result?.ai_metadata
 
+  const openTab = (tab) => { closeAssistant(); navigate(`/demo?tab=${tab}`) }
+
+  if (!hasProduct) {
+    return (
+      <div className="p-5 rounded-2xl bg-slate-soft border border-slate-200 text-sm text-secondary">
+        <p className="font-black mb-1">Pilih produk dulu</p>
+        <p className="text-secondary/70">Export Agent bekerja untuk satu produk. Isi produk dan negara tujuan pada bagian <strong>Produk aktif</strong> di Dashboard, lalu buka lagi panel ini.</p>
+        <Link to="/demo" onClick={closeAssistant} className="inline-block mt-3 px-4 py-2 rounded-xl bg-accent text-white font-black text-xs">Ke Dashboard</Link>
+      </div>
+    )
+  }
+
   return (
-    <div className="bg-white danantara-card rounded-2xl sm:rounded-[2rem] p-4 sm:p-8">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 bg-secondary rounded-xl flex items-center justify-center text-white"><Bot size={20} /></div>
+    <div>
+      <div className="flex items-start gap-3 mb-5">
+        <div className="w-10 h-10 bg-secondary rounded-xl flex items-center justify-center text-white shrink-0"><Bot size={20} /></div>
         <div>
-          <h2 className="text-xl font-black text-secondary">Export Agent</h2>
-          <p className="text-xs text-secondary/50 font-medium">AI menjalankan pengecekan nyata (HS Code, regulasi, pasar, dokumen, kemasan, biaya) lalu menyusun rencana ekspor.</p>
+          <h2 className="text-lg font-black text-secondary leading-tight">Rencana Ekspor</h2>
+          <p className="text-xs text-secondary/60 font-medium">AI mengecek HS Code, regulasi, pasar, dokumen, kemasan, dan biaya, lalu menyusun langkah.</p>
         </div>
       </div>
 
-      <label htmlFor="agent-task" className="block text-sm font-bold text-secondary mb-2">Apa rencana ekspor Anda?</label>
-      <textarea
-        id="agent-task"
-        rows={3}
-        value={task}
-        onChange={(e) => setTask(e.target.value)}
-        placeholder="Contoh: Saya mau ekspor kopi gayo 2 ton ke Jerman"
-        className="w-full px-5 py-4 bg-slate-soft border border-slate-200 rounded-2xl font-bold text-secondary outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
-      />
+      <div className="p-3 mb-4 rounded-xl bg-slate-soft border border-slate-200 flex items-center gap-2 text-sm">
+        <Lock size={14} className="text-secondary/40 shrink-0" />
+        <span className="font-black text-secondary">{product}</span>
+        <span className="text-secondary/40">→</span>
+        <span className="font-bold text-secondary">{destinationName}</span>
+      </div>
 
-      <fieldset className="mt-4">
+      <fieldset className="mb-4">
         <legend className="text-sm font-bold text-secondary mb-2">Dokumen yang sudah Anda punya</legend>
-        <div className="flex flex-wrap gap-2">
-          {DOC_OPTIONS.map((d) => (
-            <button key={d} type="button" onClick={() => toggleDoc(d)} aria-pressed={owned.includes(d)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border ${owned.includes(d) ? 'bg-accent text-white border-accent' : 'bg-white text-secondary/70 border-slate-200'}`}>
-              {d}
-            </button>
-          ))}
+        <div className="grid sm:grid-cols-2 gap-2">
+          {DOC_OPTIONS.map((d) => {
+            const checked = owned.includes(d)
+            return (
+              <label key={d} className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border cursor-pointer text-sm font-bold transition-colors ${checked ? 'border-accent bg-accent-light/50 text-secondary' : 'border-slate-200 bg-white text-secondary/80 hover:border-slate-300'}`}>
+                <input type="checkbox" checked={checked} onChange={() => toggleDoc(d)} className="w-4 h-4 accent-[#C41E3A] shrink-0" />
+                {d}
+              </label>
+            )
+          })}
         </div>
       </fieldset>
 
-      <div className="flex gap-2 mt-5">
-        <button type="button" onClick={run} disabled={running || !task.trim()} className="btn-primary px-6 py-3 flex items-center gap-2 disabled:opacity-50">
+      <label htmlFor="agent-note" className="block text-sm font-bold text-secondary mb-2">Catatan tambahan <span className="font-medium text-secondary/50">(opsional)</span></label>
+      <textarea
+        id="agent-note"
+        rows={2}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="Contoh: jumlah 2 ton, kemasan 250 g"
+        className="w-full px-4 py-3 bg-slate-soft border border-slate-200 rounded-xl text-sm font-bold text-secondary outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+      />
+
+      <div className="flex gap-2 mt-4">
+        <button type="button" onClick={run} disabled={running} className="btn-primary px-6 py-3 flex items-center gap-2 disabled:opacity-50">
           {running ? <Loader2 className="animate-spin" size={18} /> : <Bot size={18} />}
           {running ? 'Agen bekerja...' : 'Jalankan Agen'}
         </button>
@@ -194,13 +224,27 @@ export default function ExportAgentPanel({ onNavigate }) {
                     <div className="flex-1">
                       <p className="text-sm font-bold text-secondary">{s.title}</p>
                       <p className="text-xs text-secondary/70">{s.detail}</p>
+                      {s.feature && FEATURE_TAB[s.feature] && lockReason(featureOfTab(FEATURE_TAB[s.feature]), tier) && (
+                        <p className="text-[11px] font-bold text-amber-700 mt-1 flex items-start gap-1">
+                          <Lock size={11} className="mt-0.5 shrink-0" />
+                          Fitur ini terkunci. {lockReason(featureOfTab(FEATURE_TAB[s.feature]), tier)}
+                        </p>
+                      )}
                     </div>
-                    {s.feature && FEATURE_TAB[s.feature] && onNavigate && (
-                      <button type="button" onClick={() => onNavigate(FEATURE_TAB[s.feature])}
-                        className="self-center text-xs font-black text-accent flex items-center gap-1 hover:underline whitespace-nowrap">
-                        Buka <ArrowRight size={12} />
-                      </button>
-                    )}
+                    {s.feature && FEATURE_TAB[s.feature] && (() => {
+                      const tab = FEATURE_TAB[s.feature]
+                      const locked = !canAccess(featureOfTab(tab))
+                      return locked ? (
+                        <Link to="/langganan" onClick={closeAssistant} className="self-center text-xs font-black text-amber-700 flex items-center gap-1 hover:underline whitespace-nowrap">
+                          <Lock size={12} /> Terkunci
+                        </Link>
+                      ) : (
+                        <button type="button" onClick={() => openTab(tab)}
+                          className="self-center text-xs font-black text-accent flex items-center gap-1 hover:underline whitespace-nowrap">
+                          Buka <ArrowRight size={12} />
+                        </button>
+                      )
+                    })()}
                   </li>
                 ))}
               </ol>
@@ -226,6 +270,12 @@ export default function ExportAgentPanel({ onNavigate }) {
                   <span key={d} className="px-3 py-1 rounded-full bg-slate-soft border border-slate-200 text-xs font-bold text-secondary">{d}</span>
                 ))}
               </div>
+              {lockReason('docs', tier) && (
+                <p className="text-[11px] font-bold text-amber-700 mt-2 flex items-start gap-1">
+                  <Lock size={11} className="mt-0.5 shrink-0" />
+                  Pembuatan dokumen otomatis terkunci. {lockReason('docs', tier)} Dokumen tetap bisa Anda siapkan manual.
+                </p>
+              )}
             </div>
           )}
 
@@ -256,7 +306,6 @@ export default function ExportAgentPanel({ onNavigate }) {
             </ul>
           )}
 
-          {result?.next_best_action && <NextStepBanner action={result.next_best_action} />}
           {meta && (
             <AIConfidenceBadge tier={meta.ai_tier} confidence={meta.confidence} modelUsed={meta.model_used}
               responseTimeMs={meta.response_time_ms} inferenceId={meta.inference_id} />

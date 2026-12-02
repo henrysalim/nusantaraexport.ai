@@ -2,6 +2,8 @@ import { useState, useCallback } from 'react'
 import { CheckCircle2, AlertTriangle, XCircle, Camera, Search, Upload, X, Images } from 'lucide-react'
 import { checkPackaging } from '../services/api'
 import AIConfidenceBadge from './AIConfidenceBadge'
+import { useActiveProduct } from '../context/ActiveProductContext'
+import ProductLockNote from './ProductLockNote'
 
 const DESTINATIONS = [
   { value: 'us', label: 'Amerika Serikat 🇺🇸' },
@@ -14,12 +16,18 @@ const DESTINATIONS = [
   { value: 'ae', label: 'Uni Emirat Arab 🇦🇪' },
 ]
 
+// Daftar tujuan kemasan memakai blok 'eu' untuk negara Uni Eropa
+const DEST_ALIAS = { de: 'eu', nl: 'eu' }
+
 const MAX_IMAGES = 6
 const MAX_SIZE_MB = 5
 
 export default function PackagingChecker() {
-  const [productType, setProductType] = useState('')
-  const [destination, setDestination] = useState('')
+  const { product: activeProduct, destination: activeDest } = useActiveProduct()
+  const [typedType, setProductType] = useState('')
+  const [typedDest, setDestination] = useState(null)
+  const productType = activeProduct || typedType
+  const destination = typedDest ?? (DESTINATIONS.some((d) => d.value === (DEST_ALIAS[activeDest] || activeDest)) ? (DEST_ALIAS[activeDest] || activeDest) : '')
   const [analyzing, setAnalyzing] = useState(false)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
@@ -217,10 +225,12 @@ export default function PackagingChecker() {
           <input
             type="text"
             placeholder="Contoh: Kopi Arabika, Keripik Singkong"
-            className="w-full px-4 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary outline-none focus:border-accent text-sm"
+            className="w-full px-4 py-3 bg-slate-soft border border-slate-200 rounded-xl font-bold text-secondary outline-none focus:border-accent text-sm read-only:bg-slate-100 read-only:text-secondary/70 read-only:cursor-not-allowed"
             value={productType}
+            readOnly={!!activeProduct}
             onChange={(e) => setProductType(e.target.value)}
           />
+          {activeProduct && <ProductLockNote />}
         </div>
         <div>
           <label className="text-[10px] font-black text-secondary/40 uppercase tracking-widest mb-2 block">Negara Tujuan</label>
